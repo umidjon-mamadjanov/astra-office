@@ -98,7 +98,11 @@ class _AppShellState extends State<AppShell> {
             tasks: _tasks,
             agents: _agents,
           ),
-          AgentsPage(companies: _companies, agents: _agents),
+          AgentsPage(
+            companies: _companies,
+            agents: _agents,
+            providerConnections: _providerConnections,
+          ),
           SettingsPage(connections: _providerConnections, aiClient: _aiClient),
         ];
 

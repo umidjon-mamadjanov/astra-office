@@ -8,6 +8,9 @@ class Agent {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    this.connectionId,
+    this.modelProfileId,
+    this.modelProfileName,
   });
 
   final String id;
@@ -18,4 +21,7 @@ class Agent {
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String? connectionId;
+  final String? modelProfileId;
+  final String? modelProfileName;
 }

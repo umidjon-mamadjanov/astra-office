@@ -15,6 +15,8 @@ class LocalAgentRepository {
     required String name,
     required String role,
     String instructions = '',
+    String? connectionId,
+    String? modelProfileId,
   }) async {
     final normalizedName = name.trim();
     final normalizedRole = role.trim();
@@ -23,6 +25,34 @@ class LocalAgentRepository {
     }
     if (normalizedRole.isEmpty) {
       throw ArgumentError.value(role, 'role', 'Agent role cannot be empty.');
+    }
+    if ((connectionId == null) != (modelProfileId == null)) {
+      throw ArgumentError(
+        'A provider connection and model profile must be selected together.',
+      );
+    }
+
+    if (connectionId != null && modelProfileId != null) {
+      final profiles = await _database
+          .customSelect(
+            '''
+            SELECT mp.id
+            FROM model_profiles mp
+            INNER JOIN provider_connections pc ON pc.id = mp.connection_id
+            WHERE mp.id = ? AND mp.connection_id = ?
+              AND mp.enabled = 1 AND pc.enabled = 1
+            ''',
+            variables: [
+              Variable.withString(modelProfileId),
+              Variable.withString(connectionId),
+            ],
+          )
+          .get();
+      if (profiles.isEmpty) {
+        throw ArgumentError(
+          'The selected model profile is unavailable for this connection.',
+        );
+      }
     }
 
     final now = DateTime.now().toUtc();
@@ -33,8 +63,8 @@ class LocalAgentRepository {
       '''
       INSERT INTO agents (
         id, company_id, name, role, instructions, status,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?)
+        connection_id, model_profile_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?, ?, ?)
       ''',
       variables: [
         Variable.withString(id),
@@ -42,6 +72,14 @@ class LocalAgentRepository {
         Variable.withString(normalizedName),
         Variable.withString(normalizedRole),
         Variable.withString(normalizedInstructions),
+        if (connectionId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(connectionId),
+        if (modelProfileId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(modelProfileId),
         Variable.withInt(now.microsecondsSinceEpoch),
         Variable.withInt(now.microsecondsSinceEpoch),
       ],
@@ -57,6 +95,8 @@ class LocalAgentRepository {
       status: 'idle',
       createdAt: now,
       updatedAt: now,
+      connectionId: connectionId,
+      modelProfileId: modelProfileId,
     );
   }
 
@@ -64,12 +104,15 @@ class LocalAgentRepository {
     final rows = await _database
         .customSelect(
           '''
-      SELECT id, company_id, name, role, instructions, status,
-             created_at, updated_at
-      FROM agents
-      WHERE company_id = ?
-      ORDER BY created_at ASC
-      ''',
+          SELECT a.id, a.company_id, a.name, a.role, a.instructions, a.status,
+                 a.connection_id, a.model_profile_id,
+                 mp.display_name AS model_profile_name,
+                 a.created_at, a.updated_at
+          FROM agents a
+          LEFT JOIN model_profiles mp ON mp.id = a.model_profile_id
+          WHERE a.company_id = ?
+          ORDER BY a.created_at ASC
+          ''',
           variables: [Variable.withString(companyId)],
         )
         .get();
@@ -106,6 +149,9 @@ class LocalAgentRepository {
       role: row.read<String>('role'),
       instructions: row.read<String>('instructions'),
       status: row.read<String>('status'),
+      connectionId: row.readNullable<String>('connection_id'),
+      modelProfileId: row.readNullable<String>('model_profile_id'),
+      modelProfileName: row.readNullable<String>('model_profile_name'),
       createdAt: DateTime.fromMicrosecondsSinceEpoch(
         row.read<int>('created_at'),
         isUtc: true,

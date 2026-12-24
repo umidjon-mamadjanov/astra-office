@@ -2,14 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../company/data/local_company_repository.dart';
 import '../../company/domain/company.dart';
+import '../../settings/data/provider_connection_repository.dart';
+import '../../settings/domain/provider_connection.dart';
 import '../data/local_agent_repository.dart';
 import '../domain/agent.dart';
 
 class AgentsPage extends StatefulWidget {
-  const AgentsPage({super.key, required this.companies, required this.agents});
+  const AgentsPage({
+    super.key,
+    required this.companies,
+    required this.agents,
+    required this.providerConnections,
+  });
 
   final LocalCompanyRepository companies;
   final LocalAgentRepository agents;
+  final ProviderConnectionRepository providerConnections;
 
   @override
   State<AgentsPage> createState() => _AgentsPageState();
@@ -19,27 +27,37 @@ class _AgentsPageState extends State<AgentsPage> {
   String? _selectedCompanyId;
 
   Future<void> _createAgent(BuildContext context, String companyId) async {
-    final result = await showDialog<(String, String)>(
-      context: context,
-      builder: (_) => const _CreateAgentDialog(),
-    );
-
-    if (result == null ||
-        result.$1.trim().isEmpty ||
-        result.$2.trim().isEmpty) {
-      return;
-    }
-
     try {
+      final connections = await widget.providerConnections.getAll();
+      if (!context.mounted) return;
+
+      final result = await showDialog<_AgentFormResult>(
+        context: context,
+        builder: (_) => _CreateAgentDialog(connections: connections),
+      );
+
+      if (result == null ||
+          result.name.trim().isEmpty ||
+          result.role.trim().isEmpty) {
+        return;
+      }
+
       await widget.agents.create(
         companyId: companyId,
-        name: result.$1,
-        role: result.$2,
+        name: result.name,
+        role: result.role,
+        connectionId: result.connectionId,
+        modelProfileId: result.modelProfileId,
       );
     } on ArgumentError {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter both an agent name and role.')),
+        const SnackBar(content: Text('Check the agent details and model.')),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not create the AI agent.')),
       );
     }
   }
@@ -85,8 +103,17 @@ class _AgentsPageState extends State<AgentsPage> {
   }
 }
 
+typedef _AgentFormResult = ({
+  String name,
+  String role,
+  String? connectionId,
+  String? modelProfileId,
+});
+
 class _CreateAgentDialog extends StatefulWidget {
-  const _CreateAgentDialog();
+  const _CreateAgentDialog({required this.connections});
+
+  final List<ProviderConnection> connections;
 
   @override
   State<_CreateAgentDialog> createState() => _CreateAgentDialogState();
@@ -95,6 +122,7 @@ class _CreateAgentDialog extends StatefulWidget {
 class _CreateAgentDialogState extends State<_CreateAgentDialog> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _roleController = TextEditingController();
+  String _selectedModelProfileId = '';
 
   @override
   void dispose() {
@@ -104,7 +132,19 @@ class _CreateAgentDialogState extends State<_CreateAgentDialog> {
   }
 
   void _submit() {
-    Navigator.of(context).pop((_nameController.text, _roleController.text));
+    final selectedConnection = widget.connections.where(
+      (item) => item.modelProfileId == _selectedModelProfileId,
+    );
+    final connection = selectedConnection.isEmpty
+        ? null
+        : selectedConnection.first;
+
+    Navigator.of(context).pop((
+      name: _nameController.text,
+      role: _roleController.text,
+      connectionId: connection?.id,
+      modelProfileId: connection?.modelProfileId,
+    ));
   }
 
   @override
@@ -127,6 +167,31 @@ class _CreateAgentDialogState extends State<_CreateAgentDialog> {
               hintText: 'e.g. Researcher',
             ),
             onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _selectedModelProfileId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Model profile'),
+            items: [
+              const DropdownMenuItem(
+                value: '',
+                child: Text('No model assigned'),
+              ),
+              for (final connection in widget.connections)
+                DropdownMenuItem(
+                  value: connection.modelProfileId,
+                  child: Text(
+                    '${connection.displayName} — ${connection.modelDisplayName}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                setState(() => _selectedModelProfileId = value);
+              }
+            },
           ),
         ],
       ),
@@ -213,13 +278,17 @@ class _CompanyAgentsView extends StatelessWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final agent = items[index];
+                    final modelLabel = agent.modelProfileName ??
+                        (agent.modelProfileId == null
+                            ? 'No model assigned'
+                            : 'Model unavailable');
                     return Card(
                       child: ListTile(
                         leading: const CircleAvatar(
                           child: Icon(Icons.smart_toy_outlined),
                         ),
                         title: Text(agent.name),
-                        subtitle: Text(agent.role),
+                        subtitle: Text('${agent.role} · $modelLabel'),
                         trailing: Chip(label: Text(agent.status)),
                       ),
                     );
