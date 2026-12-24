@@ -19,7 +19,7 @@ void main() {
 
   testWidgets('uses a navigation rail on medium layouts', (tester) async {
     tester.view.physicalSize = const Size(700, 900);
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -31,8 +31,8 @@ void main() {
 
   testWidgets('switches workspace when a destination is selected',
       (tester) async {
-    await tester.view.setPhysicalSize(const Size(390, 844));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
