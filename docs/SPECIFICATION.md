@@ -15,7 +15,7 @@ A 2D pixel-art office visualizes real agent and task state. It is not a decorati
 ## 2. Non-negotiable product decisions
 
 1. One shared Flutter/Dart codebase for all five initial target platforms.
-2. Users add and manage their own AI provider API configurations and model identifiers (BYOK).
+2. Users connect one AI API and select one default model for the company (BYOK); additional connections and per-agent overrides are optional.
 3. Multiple agents collaborate as a team; multi-agent orchestration is a core product capability, not an optional chat feature.
 4. Company data and orchestration state are local-first.
 5. No Astra-operated server or shared Astra API key is required for the MVP.
@@ -27,7 +27,7 @@ A 2D pixel-art office visualizes real agent and task state. It is not a decorati
 ### Goals
 
 - Create and customize companies, departments, projects, and agents.
-- Configure one or more AI API connections and select a model per agent.
+- Connect one AI API once and let all agents share its default model; optionally configure advanced model or provider overrides.
 - Support agent delegation, handoffs, task dependencies, review, and bounded parallel execution.
 - Visualize agent activity through a responsive pixel-art office and accessible list-based alternatives.
 - Keep user data on-device by default.
@@ -80,7 +80,7 @@ Users can create, clone, edit, pause, and remove agents. Each agent has:
 
 ### FR-04: User-managed provider connections (BYOK)
 
-Users can add, edit, test, disable, and delete provider connections. A connection may include:
+Users can add, edit, test, disable, and delete provider connections. The default setup requires only one connection and one company-wide default model. All agents inherit it automatically. A connection may include:
 - Provider adapter/type.
 - User-defined display name.
 - API key or other provider credential.
@@ -88,7 +88,7 @@ Users can add, edit, test, disable, and delete provider connections. A connectio
 - Model identifier selected from a fetched list or entered manually.
 - Optional supported request parameters.
 
-The app must distinguish a **provider connection** from a **model configuration**. One connection may expose multiple models; agents can select different models without duplicating credentials.
+The app must distinguish a **provider connection** from a **model configuration**. One connection may expose multiple models. If reliable model discovery and capability metadata are available, Astra Office may select a suitable model for each task. If there is only one configured model, or discovery is unsupported, all agents use that shared default. Per-agent model/provider overrides are optional advanced settings.
 
 The first adapter should support an OpenAI-compatible chat-completions-style API with configurable HTTPS base URL and model ID. This does not imply compatibility with every provider-specific feature. Additional incompatible APIs need dedicated adapters and tests.
 
@@ -264,7 +264,7 @@ The MVP is acceptable when:
 3. A user can create at least three agents with different roles.
 4. A user can add their own provider connection and model ID.
 5. A connection test succeeds without exposing the saved API key.
-6. Different agents can use different configured model profiles.
+6. All agents can work using one shared provider connection and default model; optional overrides are supported when configured.
 7. A coordinator delegates a goal to at least two specialist agents.
 8. Task handoffs, dependencies, outputs, and execution events are persisted.
 9. Independent tasks can run concurrently within a configured limit, or the MVP clearly enforces a sequential limit until concurrency is enabled.
