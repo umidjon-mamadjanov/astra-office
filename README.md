@@ -23,11 +23,11 @@ Platform-specific capabilities—secure credential storage, file access, notific
 
 ## User-managed AI providers
 
-Users add their own provider configurations. A configuration can include a provider type, display name, API key, optional base URL, model identifier, and supported request options. Credentials are stored using the platform's secure storage facility where available; they are never committed to source control or sent to Astra servers.
+Users add their own provider configurations. The default setup uses one shared provider connection and one default model for the entire company. All agents inherit this configuration automatically; users do not need to connect an API for each employee. The connection can include a provider type, display name, API key, optional base URL, model identifier, and supported request options. Credentials are stored using the platform's secure storage facility where available; they are never committed to source control or sent to Astra servers.
 
 The first provider implementation should support a well-defined OpenAI-compatible API format with a custom base URL and model ID. Additional providers with incompatible APIs require dedicated adapters. The app must not claim that an arbitrary URL or API is supported merely because a user can enter it.
 
-Users can assign different configured models to different agents. API usage and billing remain with the provider account chosen by the user.
+If the selected connection exposes multiple verified model choices, Astra Office may select among them according to task requirements and declared model capabilities. If only one model is configured or model discovery is unavailable, every agent uses that shared default model. Per-agent model or connection overrides are optional advanced settings, never a setup requirement. API usage and billing remain with the provider account chosen by the user.
 
 ## Multi-agent behavior
 
@@ -67,7 +67,7 @@ Web is not part of the initial platform commitment. iOS builds require Apple's t
 
 ## Development status
 
-The first milestone is documentation and project scaffolding. No installable application or working AI agent runtime is available yet.
+The first Flutter application scaffold is in progress. The current foundation screen is not yet a complete company manager or working AI agent runtime.
 
 ## Contributing
 
