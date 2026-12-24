@@ -1,6 +1,7 @@
 import 'package:astra_office/app/astra_office_app.dart';
 import 'package:astra_office/core/database/astra_database.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
+import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +98,14 @@ void main() {
   testWidgets('creates a project and a task', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    await LocalCompanyRepository(database).create(name: 'Astra Labs');
+    final company = await LocalCompanyRepository(database).create(
+      name: 'Astra Labs',
+    );
+    await LocalAgentRepository(database).create(
+      companyId: company.id,
+      name: 'Planner',
+      role: 'Planning',
+    );
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -120,10 +128,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Build homepage');
     await tester.enterText(find.byType(TextField).at(1), 'Create first page');
+    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Planner — Planning').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
     expect(find.text('Build homepage'), findsOneWidget);
+    expect(find.textContaining('Planner'), findsOneWidget);
   });
 
   testWidgets('creates and displays an AI agent', (tester) async {

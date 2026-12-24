@@ -90,6 +90,33 @@ void main() {
     expect(storedTasks.single.assignedAgentName, 'Researcher');
   });
 
+  test('assigning and unassigning an agent updates task state', () async {
+    final company = await companies.create(name: 'Astra Labs');
+    final project = await projects.create(
+      companyId: company.id,
+      name: 'Website',
+    );
+    final agent = await agents.create(
+      companyId: company.id,
+      name: 'Planner',
+      role: 'Planning',
+    );
+    final task = await tasks.create(
+      projectId: project.id,
+      title: 'Prepare plan',
+    );
+
+    await tasks.assignAgent(taskId: task.id, agentId: agent.id);
+    var stored = (await tasks.getForProject(project.id)).single;
+    expect(stored.assignedAgentId, agent.id);
+    expect(stored.assignedAgentName, 'Planner');
+
+    await tasks.assignAgent(taskId: task.id, agentId: null);
+    stored = (await tasks.getForProject(project.id)).single;
+    expect(stored.assignedAgentId, isNull);
+    expect(stored.assignedAgentName, isNull);
+  });
+
   test('deleting a project cascades to its tasks', () async {
     final company = await companies.create(name: 'Astra Labs');
     final project = await projects.create(

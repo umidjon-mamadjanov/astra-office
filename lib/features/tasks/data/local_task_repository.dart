@@ -42,6 +42,7 @@ class LocalTaskRepository {
       await _validateAgentAssignment(projectId, assignedAgentId);
     }
 
+    final initialStatus = assignedAgentId == null ? 'pending' : 'assigned';
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
     final normalizedDescription = description.trim();
@@ -51,13 +52,14 @@ class LocalTaskRepository {
       INSERT INTO tasks (
         id, project_id, title, description, status, priority,
         assigned_agent_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''',
       variables: [
         Variable.withString(id),
         Variable.withString(projectId),
         Variable.withString(normalizedTitle),
         Variable.withString(normalizedDescription),
+        Variable.withString(initialStatus),
         Variable.withString(priority),
         if (assignedAgentId == null)
           const Variable<String>(null)
@@ -74,7 +76,7 @@ class LocalTaskRepository {
       projectId: projectId,
       title: normalizedTitle,
       description: normalizedDescription,
-      status: 'pending',
+      status: initialStatus,
       priority: priority,
       assignedAgentId: assignedAgentId,
       assignedAgentName: null,
