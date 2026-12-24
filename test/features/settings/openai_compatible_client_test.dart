@@ -24,7 +24,9 @@ class _MemorySecretStore implements SecretStore {
   }
 }
 
-ProviderConnection _connection({String baseUrl = 'https://api.example.com/v1'}) {
+ProviderConnection _connection({
+  String baseUrl = 'https://api.example.com/v1',
+}) {
   return ProviderConnection(
     id: 'connection-id',
     displayName: 'Test provider',
@@ -81,9 +83,7 @@ void main() {
 
     final result = await client.complete(
       connection: _connection(),
-      messages: const [
-        AiMessage(role: 'user', content: 'Reply with pong.'),
-      ],
+      messages: const [AiMessage(role: 'user', content: 'Reply with pong.')],
     );
 
     expect(requestReceived, isTrue);
@@ -120,7 +120,9 @@ void main() {
     for (final status in [401, 429]) {
       final client = OpenAiCompatibleClient(
         secretStore: secrets,
-        httpClient: MockClient((_) async => http.Response('private body', status)),
+        httpClient: MockClient(
+          (_) async => http.Response('private body', status),
+        ),
       );
 
       await expectLater(

@@ -32,11 +32,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Preview formatter changes
-        run: |
-          dart format test/features/settings/openai_compatible_client_test.dart
-          git diff -- test/features/settings/openai_compatible_client_test.dart
-
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 

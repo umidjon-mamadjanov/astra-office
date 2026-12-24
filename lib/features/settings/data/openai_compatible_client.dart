@@ -99,9 +99,9 @@ class OpenAiCompatibleClient {
     final payload = <String, dynamic>{
       'model': connection.modelId,
       'messages': messages.map((message) => message.toJson()).toList(),
-      if (temperature != null) 'temperature': temperature,
-      if (maxTokens != null) 'max_tokens': maxTokens,
     };
+    if (temperature != null) payload['temperature'] = temperature;
+    if (maxTokens != null) payload['max_tokens'] = maxTokens;
 
     late final http.Response response;
     try {
