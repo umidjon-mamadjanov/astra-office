@@ -7,6 +7,7 @@ import '../features/agents/data/local_agent_repository.dart';
 import '../features/agents/presentation/agents_page.dart';
 import '../features/company/data/local_company_repository.dart';
 import '../features/office/presentation/office_page.dart';
+import '../features/settings/data/openai_compatible_client.dart';
 import '../features/settings/data/provider_connection_repository.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/projects/data/local_project_repository.dart';
@@ -52,7 +53,9 @@ class _AppShellState extends State<AppShell> {
   late final LocalAgentRepository _agents;
   late final LocalProjectRepository _projects;
   late final LocalTaskRepository _tasks;
+  late final FlutterSecureSecretStore _secretStore;
   late final ProviderConnectionRepository _providerConnections;
+  late final OpenAiCompatibleClient _aiClient;
 
   @override
   void initState() {
@@ -61,10 +64,18 @@ class _AppShellState extends State<AppShell> {
     _agents = LocalAgentRepository(widget.database);
     _projects = LocalProjectRepository(widget.database);
     _tasks = LocalTaskRepository(widget.database);
+    _secretStore = FlutterSecureSecretStore();
     _providerConnections = ProviderConnectionRepository(
       widget.database,
-      FlutterSecureSecretStore(),
+      _secretStore,
     );
+    _aiClient = OpenAiCompatibleClient(secretStore: _secretStore);
+  }
+
+  @override
+  void dispose() {
+    _aiClient.close();
+    super.dispose();
   }
 
   void _selectDestination(int index) {
@@ -88,7 +99,10 @@ class _AppShellState extends State<AppShell> {
             agents: _agents,
           ),
           AgentsPage(companies: _companies, agents: _agents),
-          SettingsPage(connections: _providerConnections),
+          SettingsPage(
+            connections: _providerConnections,
+            aiClient: _aiClient,
+          ),
         ];
 
         return Scaffold(

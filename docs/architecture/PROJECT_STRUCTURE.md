@@ -12,48 +12,38 @@ lib/
 ├── core/
 │   ├── database/
 │   │   └── astra_database.dart
-│   └── design_system/
-│       ├── app_breakpoints.dart
-│       └── app_theme.dart
+│   ├── design_system/
+│   │   ├── app_breakpoints.dart
+│   │   └── app_theme.dart
+│   └── security/
+│       ├── flutter_secure_secret_store.dart
+│       └── secret_store.dart
 ├── features/
 │   ├── agents/
 │   │   ├── data/
-│   │   │   └── local_agent_repository.dart
 │   │   ├── domain/
-│   │   │   └── agent.dart
 │   │   └── presentation/
-│   │       └── agents_page.dart
 │   ├── company/
 │   │   ├── data/
-│   │   │   └── local_company_repository.dart
 │   │   └── domain/
-│   │       └── company.dart
 │   ├── office/
 │   │   └── presentation/
-│   │       └── office_page.dart
 │   ├── projects/
 │   │   ├── data/
-│   │   │   └── local_project_repository.dart
 │   │   └── domain/
-│   │       └── project.dart
 │   ├── settings/
+│   │   ├── data/
+│   │   │   ├── openai_compatible_client.dart
+│   │   │   └── provider_connection_repository.dart
+│   │   ├── domain/
+│   │   │   └── provider_connection.dart
 │   │   └── presentation/
 │   │       └── settings_page.dart
 │   └── tasks/
 │       ├── data/
-│       │   └── local_task_repository.dart
 │       ├── domain/
-│       │   └── task.dart
 │       └── presentation/
-│           └── tasks_page.dart
 └── main.dart
-
-test/
-├── app/
-│   └── app_shell_test.dart
-└── core/
-    └── database/
-        └── astra_database_test.dart
 ```
 
 ## Feature growth convention
@@ -73,11 +63,13 @@ Do not create empty layers or placeholder abstractions in advance. Introduce a l
 ## Current implementation boundaries
 
 - Company, agent, project, and task records are persisted locally in SQLite through Drift's database executor and feature-owned repositories.
-- The current database schema also contains foundational tables for provider connections, model profiles, task dependencies, execution runs, agent messages, and approvals. These tables are schema groundwork only; they do **not** mean provider networking, secure credential storage, scheduling, or multi-agent execution is implemented.
-- Settings currently contains a placeholder screen. Provider configuration and credential management are not yet available in the UI.
-- API secrets must never be written to SQLite, logs, ordinary exports, or source control. The planned implementation stores secrets through a platform secure-storage adapter and persists only opaque secret references.
+- Provider connections and model profiles are persisted in SQLite. The API key itself is stored through the `SecretStore` abstraction using `flutter_secure_storage`; SQLite stores only an opaque secret reference.
+- Settings supports creating, listing, testing, and deleting an OpenAI-compatible provider connection. The test action sends a small chat-completion request only when the user explicitly selects Test connection.
+- The current AI adapter implements the non-streaming OpenAI-compatible `chat/completions` request/response shape. It does not claim compatibility with every provider API, and it does not yet implement model discovery, streaming, tool calls, or automatic retries.
+- Provider URL validation requires HTTPS and rejects embedded credentials, query strings, and fragments. Normal TLS certificate validation is retained.
+- API secrets must never be written to SQLite, logs, ordinary exports, or source control. Client-side secure storage reduces exposure at rest but cannot protect a compromised device from all extraction.
 - The current persistence implementation uses explicit SQL statements inside the database/data boundary. UI code must not issue SQL or depend on table names.
-- Provider adapters, secure-storage integration, and the execution runtime are planned features, not completed capabilities.
+- Agent-to-model assignment, execution scheduling, and multi-agent orchestration are not yet implemented.
 
 ## Dependency direction
 
@@ -98,8 +90,8 @@ These are initial design thresholds, not device classifications. Layouts respond
 
 ## Deliberately deferred
 
-- Provider connections UI, API compatibility adapters, model-profile routing, and connection testing.
-- Secure credential storage on Android, iOS, Windows, Linux, and macOS.
+- Model discovery, streaming completions, structured tool calls, and provider-specific adapters.
+- Agent model-profile assignment and default/override routing policies.
 - Agent teams, task-graph scheduling, bounded execution, approval workflows, and persisted run recovery.
 - Pixel-art office rendering and accessible activity/timeline views.
-- Native platform adapters beyond the capabilities required by implemented features.
+- Native platform integration validation on physical devices and all supported desktop operating systems.

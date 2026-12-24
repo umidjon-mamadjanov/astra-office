@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/openai_compatible_client.dart';
 import '../data/provider_connection_repository.dart';
 import '../domain/provider_connection.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, required this.connections});
+  const SettingsPage({
+    super.key,
+    required this.connections,
+    required this.aiClient,
+  });
 
   final ProviderConnectionRepository connections;
+  final OpenAiCompatibleClient aiClient;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -22,6 +28,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _apiKeyController = TextEditingController();
 
   bool _saving = false;
+  String? _testingConnectionId;
   String? _message;
   String? _error;
   late Future<List<ProviderConnection>> _connectionsFuture;
@@ -78,6 +85,43 @@ class _SettingsPageState extends State<SettingsPage> {
     } finally {
       if (mounted) {
         setState(() => _saving = false);
+      }
+    }
+  }
+
+  Future<void> _testConnection(ProviderConnection connection) async {
+    setState(() {
+      _testingConnectionId = connection.id;
+      _message = null;
+      _error = null;
+    });
+
+    try {
+      final result = await widget.aiClient.complete(
+        connection: connection,
+        messages: const [
+          AiMessage(
+            role: 'user',
+            content: 'Reply with exactly: Astra Office connection OK.',
+          ),
+        ],
+        temperature: 0,
+        maxTokens: 24,
+      );
+      if (mounted) {
+        setState(() => _message = 'Connection successful: ${result.content}');
+      }
+    } on ProviderRequestException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Connection test failed.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _testingConnectionId = null);
       }
     }
   }
@@ -203,10 +247,30 @@ class _SettingsPageState extends State<SettingsPage> {
                         '${connection.baseUrl}',
                       ),
                       isThreeLine: true,
-                      trailing: IconButton(
-                        tooltip: 'Remove connection',
-                        onPressed: () => _deleteConnection(connection),
-                        icon: const Icon(Icons.delete_outline_rounded),
+                      trailing: Wrap(
+                        spacing: 0,
+                        children: [
+                          IconButton(
+                            tooltip: 'Test connection',
+                            onPressed: _testingConnectionId == null
+                                ? () => _testConnection(connection)
+                                : null,
+                            icon: _testingConnectionId == connection.id
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.wifi_tethering_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove connection',
+                            onPressed: () => _deleteConnection(connection),
+                            icon: const Icon(Icons.delete_outline_rounded),
+                          ),
+                        ],
                       ),
                     ),
                   ),
