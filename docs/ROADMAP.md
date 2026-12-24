@@ -44,19 +44,21 @@ This roadmap is outcome-based. A phase is complete only when its acceptance crit
 ## Phase 3 — BYOK provider platform
 
 - [ ] Provider registry and adapter contract.
-- [ ] Add/edit/remove provider connections.
-- [ ] Secure API-key storage.
-- [ ] Custom HTTPS base URL and model ID fields for compatible adapter.
-- [ ] Connection test and normalized errors.
+- [x] Add/edit/remove provider connections.
+- [x] Secure API-key storage.
+- [x] Custom HTTPS base URL and model ID fields for compatible adapter.
+- [x] Connection test and normalized errors.
 - [ ] Model profile management.
-- [ ] First OpenAI-compatible adapter with contract tests.
-- [ ] Per-agent model assignment.
+- [x] First OpenAI-compatible adapter with contract tests.
+- [x] Per-agent model assignment.
 - [ ] Usage and budget visibility.
 
 **Exit criteria:** User can add their own API connection, test it, select a model, and assign it to an agent without any Astra-hosted key.
 
 ## Phase 4 — Multi-agent runtime
 
+- [x] Execute an assigned task with its agent's configured model.
+- [x] Persist execution run state, task result/error messages, and terminal task status.
 - [ ] Agent profiles, roles, skills, and permissions.
 - [ ] Team creation with coordinator and specialists.
 - [ ] Structured planner output and schema validation.

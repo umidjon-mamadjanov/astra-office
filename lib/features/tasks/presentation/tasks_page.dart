@@ -4,6 +4,7 @@ import '../../company/data/local_company_repository.dart';
 import '../../company/domain/company.dart';
 import '../../agents/data/local_agent_repository.dart';
 import '../../agents/domain/agent.dart';
+import '../../agents/application/task_execution_service.dart';
 import '../../projects/data/local_project_repository.dart';
 import '../../projects/domain/project.dart';
 import '../data/local_task_repository.dart';
@@ -16,12 +17,14 @@ class TasksPage extends StatefulWidget {
     required this.projects,
     required this.tasks,
     required this.agents,
+    required this.execution,
   });
 
   final LocalCompanyRepository companies;
   final LocalProjectRepository projects;
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
+  final TaskExecutionService execution;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -60,6 +63,7 @@ class _TasksPageState extends State<TasksPage> {
           projects: widget.projects,
           tasks: widget.tasks,
           agents: widget.agents,
+          execution: widget.execution,
           onCompanyChanged: (value) {
             if (value == null) return;
             setState(() => _selectedCompanyId = value.id);
@@ -77,6 +81,7 @@ class _CompanyProjectsView extends StatefulWidget {
     required this.projects,
     required this.tasks,
     required this.agents,
+    required this.execution,
     required this.onCompanyChanged,
   });
 
@@ -85,6 +90,7 @@ class _CompanyProjectsView extends StatefulWidget {
   final LocalProjectRepository projects;
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
+  final TaskExecutionService execution;
   final ValueChanged<Company?> onCompanyChanged;
 
   @override
@@ -93,6 +99,7 @@ class _CompanyProjectsView extends StatefulWidget {
 
 class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
   String? _selectedProjectId;
+  String? _runningTaskId;
 
   Future<void> _createProject() async {
     final result = await showDialog<(String, String)>(
@@ -136,6 +143,50 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
     } on ArgumentError {
       if (!mounted) return;
       _showMessage('Check the task title and priority.');
+    }
+  }
+
+
+  Future<void> _executeTask(Task task) async {
+    final agentId = task.assignedAgentId;
+    if (agentId == null || _runningTaskId != null) return;
+
+    setState(() => _runningTaskId = task.id);
+    try {
+      final availableAgents = await widget.agents.getForCompany(
+        widget.company.id,
+      );
+      final agent = availableAgents.where((item) => item.id == agentId);
+      if (agent.isEmpty) {
+        throw StateError('The assigned agent is no longer available.');
+      }
+      final result = await widget.execution.execute(
+        task: task,
+        agent: agent.first,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Task result'),
+          content: SingleChildScrollView(
+            child: SelectableText(result.content),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error is StateError || error is ArgumentError
+          ? error.toString().replaceFirst('Bad state: ', '')
+          : 'Task execution failed. Check the provider settings.');
+    } finally {
+      if (mounted) setState(() => _runningTaskId = null);
     }
   }
 
@@ -276,7 +327,29 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                                 '${task.description.isEmpty ? '' : ' • ${task.description}'}'
                                 '${task.assignedAgentName == null ? '' : ' • ${task.assignedAgentName}'}',
                               ),
-                              trailing: DropdownButton<String>(
+                              trailing: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Run task with assigned agent',
+                                    onPressed: task.assignedAgentId != null &&
+                                            (task.status == 'assigned' ||
+                                                task.status == 'pending') &&
+                                            _runningTaskId == null
+                                        ? () => _executeTask(task)
+                                        : null,
+                                    icon: _runningTaskId == task.id
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(Icons.play_arrow_rounded),
+                                  ),
+                                  DropdownButton<String>(
                                 value: task.status,
                                 onChanged: (status) {
                                   if (status == null) return;
@@ -289,6 +362,8 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                                       value: status,
                                       child: Text(status.replaceAll('_', ' ')),
                                     ),
+                                ],
+                                  ),
                                 ],
                               ),
                             ),

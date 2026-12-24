@@ -69,12 +69,12 @@ Do not create empty layers or placeholder abstractions in advance. Introduce a l
 - Provider URL validation requires HTTPS and rejects embedded credentials, query strings, and fragments. Normal TLS certificate validation is retained.
 - API secrets must never be written to SQLite, logs, ordinary exports, or source control. Client-side secure storage reduces exposure at rest but cannot protect a compromised device from all extraction.
 - The current persistence implementation uses explicit SQL statements inside the database/data boundary. UI code must not issue SQL or depend on table names.
-- Agent-to-model assignment, execution scheduling, and multi-agent orchestration are not yet implemented.
+- Agents can be assigned a provider model profile. The first application-layer execution service runs one explicitly assigned task through that agent's configured model and persists the run, result/error message, and terminal task state. It does not yet provide planning, delegation, retries, cancellation, or concurrent execution.
 
 ## Dependency direction
 
 - `app/` composes the application and connects top-level navigation.
-- `features/*/presentation` depends on feature-facing interfaces and view state, not directly on SQL or provider HTTP clients.
+- `features/*/presentation` may invoke feature application services for user-triggered workflows; it must not issue SQL or construct provider HTTP requests.
 - `features/*/domain` must not import Flutter, plugins, or infrastructure packages.
 - `core/` contains small, stable primitives shared by multiple features. It must not become a dumping ground for feature-specific code.
 - Platform integrations are placed behind narrow interfaces.
@@ -91,7 +91,7 @@ These are initial design thresholds, not device classifications. Layouts respond
 ## Deliberately deferred
 
 - Model discovery, streaming completions, structured tool calls, and provider-specific adapters.
-- Agent model-profile assignment and default/override routing policies.
-- Agent teams, task-graph scheduling, bounded execution, approval workflows, and persisted run recovery.
+- Default/override routing policies, provider/model management beyond the initial connection profile, and usage budgets.
+- Agent teams, task-graph scheduling, bounded multi-agent execution, approval workflows, cancellation, and persisted run recovery.
 - Pixel-art office rendering and accessible activity/timeline views.
 - Native platform integration validation on physical devices and all supported desktop operating systems.
