@@ -173,6 +173,20 @@ Persist transitions and events. UI animation derives from runtime state; it neve
 
 One provider connection can expose multiple model profiles. Multiple connections can point to different providers or accounts. Agents can use different models within the same run.
 
+### Single-connection default and adaptive routing
+
+Astra Office must be fully useful with **one provider connection and one model**. Connecting multiple APIs is optional, never a prerequisite for creating or running multiple agents.
+
+- Every agent has a model assignment policy, not a mandatory unique API credential.
+- The default policy is **Auto**: use the user's default available model profile for every agent.
+- If only one usable model profile exists, all agents share it. The orchestrator still runs distinct agent roles, prompts, task contexts, and handoffs; it does not pretend that one model call is multiple independent models.
+- If several profiles are configured, Auto may route tasks using declared capabilities, user preferences, availability, context limits, and budget constraints.
+- The user can override routing globally, per team, or per agent, including forcing all agents to one model.
+- If a preferred profile is unavailable or lacks a required capability, the router follows an explicit fallback policy and reports the fallback. It must not silently route to an unrelated endpoint.
+- The UI should expose a simple default-model setup first. Advanced multi-provider routing belongs in optional settings.
+
+The routing policy is deterministic application logic. The model may recommend a profile, but it cannot select credentials, bypass user limits, or change routing policy itself.
+
 ### Adapter contract
 
 Conceptual Dart contract:
