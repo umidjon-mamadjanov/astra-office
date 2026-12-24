@@ -93,7 +93,7 @@ class TaskExecutionService {
           Variable.withInt(startedAt.microsecondsSinceEpoch),
         ],
       );
-      await _database.customUpdate(
+      final updatedTasks = await _database.customUpdate(
         '''
         UPDATE tasks SET status = 'running', updated_at = ?
         WHERE id = ? AND status IN ('pending', 'assigned')
@@ -103,6 +103,9 @@ class TaskExecutionService {
           Variable.withString(task.id),
         ],
       );
+      if (updatedTasks != 1) {
+        throw StateError('The task is no longer available for execution.');
+      }
     });
     _database.notifyUpdates({
       const TableUpdate('execution_runs'),
@@ -126,6 +129,8 @@ class TaskExecutionService {
             content: 'Task: ${task.title}\n\nDescription: ${task.description}',
           ),
         ],
+        temperature: 0.2,
+        maxTokens: 1024,
       );
 
       final finishedAt = DateTime.now().toUtc();

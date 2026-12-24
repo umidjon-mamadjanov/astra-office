@@ -150,6 +150,28 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
     final agentId = task.assignedAgentId;
     if (agentId == null || _runningTaskId != null) return;
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Run AI task?'),
+        content: const Text(
+          'The task description and agent instructions will be sent to your '
+          'configured AI provider. Provider usage may incur charges.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Run task'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() => _runningTaskId = task.id);
     try {
       final availableAgents = await widget.agents.getForCompany(

@@ -137,6 +137,14 @@ void main() {
       jsonDecode(messages.single.read<String>('payload_json'))['content'],
       'Project summary ready.',
     );
+    await expectLater(
+      service.execute(task: fixture.task, agent: fixture.agent),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      await database.customSelect('SELECT * FROM execution_runs').get(),
+      hasLength(1),
+    );
     client.close();
   });
 
