@@ -3,7 +3,7 @@ import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
 import 'package:astra_office/features/projects/data/local_project_repository.dart';
 import 'package:astra_office/features/tasks/data/local_task_repository.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,7 +46,6 @@ void main() {
     expect(storedAgents.single.status, 'idle');
   });
 
-
   test('assigns an enabled model profile to an agent', () async {
     final company = await companies.create(name: 'Astra Labs');
     final now = DateTime.now().microsecondsSinceEpoch;
@@ -59,13 +58,13 @@ void main() {
       ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
       ''',
       variables: [
-        Variable.withString('connection-a'),
-        Variable.withString('Provider A'),
-        Variable.withString('openai_compatible'),
-        Variable.withString('https://provider-a.example/v1'),
-        Variable.withString('secret-a'),
-        Variable.withInt(now),
-        Variable.withInt(now),
+        drift.Variable.withString('connection-a'),
+        drift.Variable.withString('Provider A'),
+        drift.Variable.withString('openai_compatible'),
+        drift.Variable.withString('https://provider-a.example/v1'),
+        drift.Variable.withString('secret-a'),
+        drift.Variable.withInt(now),
+        drift.Variable.withInt(now),
       ],
     );
     await database.customInsert(
@@ -76,13 +75,13 @@ void main() {
       ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
       ''',
       variables: [
-        Variable.withString('connection-b'),
-        Variable.withString('Provider B'),
-        Variable.withString('openai_compatible'),
-        Variable.withString('https://provider-b.example/v1'),
-        Variable.withString('secret-b'),
-        Variable.withInt(now),
-        Variable.withInt(now),
+        drift.Variable.withString('connection-b'),
+        drift.Variable.withString('Provider B'),
+        drift.Variable.withString('openai_compatible'),
+        drift.Variable.withString('https://provider-b.example/v1'),
+        drift.Variable.withString('secret-b'),
+        drift.Variable.withInt(now),
+        drift.Variable.withInt(now),
       ],
     );
     await database.customInsert(
@@ -93,11 +92,11 @@ void main() {
       ) VALUES (?, ?, ?, ?, '[]', 1, ?)
       ''',
       variables: [
-        Variable.withString('model-a'),
-        Variable.withString('connection-a'),
-        Variable.withString('Model A'),
-        Variable.withString('model-a-id'),
-        Variable.withInt(now),
+        drift.Variable.withString('model-a'),
+        drift.Variable.withString('connection-a'),
+        drift.Variable.withString('Model A'),
+        drift.Variable.withString('model-a-id'),
+        drift.Variable.withInt(now),
       ],
     );
     await database.customInsert(
@@ -108,11 +107,11 @@ void main() {
       ) VALUES (?, ?, ?, ?, '[]', 1, ?)
       ''',
       variables: [
-        Variable.withString('model-b'),
-        Variable.withString('connection-b'),
-        Variable.withString('Model B'),
-        Variable.withString('model-b-id'),
-        Variable.withInt(now),
+        drift.Variable.withString('model-b'),
+        drift.Variable.withString('connection-b'),
+        drift.Variable.withString('Model B'),
+        drift.Variable.withString('model-b-id'),
+        drift.Variable.withInt(now),
       ],
     );
 

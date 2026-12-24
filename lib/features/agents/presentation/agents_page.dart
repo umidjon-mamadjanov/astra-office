@@ -278,7 +278,8 @@ class _CompanyAgentsView extends StatelessWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final agent = items[index];
-                    final modelLabel = agent.modelProfileName ??
+                    final modelLabel =
+                        agent.modelProfileName ??
                         (agent.modelProfileId == null
                             ? 'No model assigned'
                             : 'Model unavailable');
