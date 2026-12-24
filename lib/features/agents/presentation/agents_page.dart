@@ -5,7 +5,7 @@ import '../../company/domain/company.dart';
 import '../data/local_agent_repository.dart';
 import '../domain/agent.dart';
 
-class AgentsPage extends StatelessWidget {
+class AgentsPage extends StatefulWidget {
   const AgentsPage({
     super.key,
     required this.companies,
@@ -14,6 +14,13 @@ class AgentsPage extends StatelessWidget {
 
   final LocalCompanyRepository companies;
   final LocalAgentRepository agents;
+
+  @override
+  State<AgentsPage> createState() => _AgentsPageState();
+}
+
+class _AgentsPageState extends State<AgentsPage> {
+  String? _selectedCompanyId;
 
   Future<void> _createAgent(BuildContext context, String companyId) async {
     final nameController = TextEditingController();
@@ -69,7 +76,7 @@ class AgentsPage extends StatelessWidget {
     }
 
     try {
-      await agents.create(
+      await widget.agents.create(
         companyId: companyId,
         name: result.$1,
         role: result.$2,
@@ -85,7 +92,7 @@ class AgentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Company>>(
-      stream: companies.watchAll(),
+      stream: widget.companies.watchAll(),
       builder: (context, companySnapshot) {
         if (companySnapshot.hasError) {
           return const Center(child: Text('Could not load company workspaces.'));
@@ -101,10 +108,19 @@ class AgentsPage extends StatelessWidget {
           );
         }
 
-        final company = companyList.first;
+        final company = companyList.firstWhere(
+          (item) => item.id == _selectedCompanyId,
+          orElse: () => companyList.first,
+        );
+
         return _CompanyAgentsView(
           company: company,
-          agents: agents,
+          companies: companyList,
+          agents: widget.agents,
+          onCompanyChanged: (value) {
+            if (value == null) return;
+            setState(() => _selectedCompanyId = value.id);
+          },
           onCreate: () => _createAgent(context, company.id),
         );
       },
@@ -115,12 +131,16 @@ class AgentsPage extends StatelessWidget {
 class _CompanyAgentsView extends StatelessWidget {
   const _CompanyAgentsView({
     required this.company,
+    required this.companies,
     required this.agents,
+    required this.onCompanyChanged,
     required this.onCreate,
   });
 
   final Company company;
+  final List<Company> companies;
   final LocalAgentRepository agents;
+  final ValueChanged<Company?> onCompanyChanged;
   final VoidCallback onCreate;
 
   @override
@@ -133,15 +153,9 @@ class _CompanyAgentsView extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'AI team',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    Text(company.name),
-                  ],
+                child: Text(
+                  'AI team',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
               FilledButton.icon(
@@ -151,7 +165,17 @@ class _CompanyAgentsView extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 8),
+          DropdownButton<Company>(
+            value: company,
+            isExpanded: true,
+            onChanged: onCompanyChanged,
+            items: [
+              for (final item in companies)
+                DropdownMenuItem(value: item, child: Text(item.name)),
+            ],
+          ),
+          const SizedBox(height: 16),
           Expanded(
             child: StreamBuilder<List<Agent>>(
               stream: agents.watchForCompany(company.id),
