@@ -1,6 +1,6 @@
 # Astra Office — Project Structure
 
-The codebase uses a **feature-first modular monolith**. Features own their presentation and, as they become real, their application, domain, and data code. Shared infrastructure stays outside feature folders only when it is genuinely reused.
+The codebase is a **feature-first modular monolith**. Features own their domain, data, and presentation code. Shared infrastructure stays outside feature folders only when it is genuinely reused.
 
 ## Current structure
 
@@ -18,17 +18,34 @@ lib/
 ├── features/
 │   ├── agents/
 │   │   ├── data/
+│   │   │   └── local_agent_repository.dart
 │   │   ├── domain/
+│   │   │   └── agent.dart
 │   │   └── presentation/
+│   │       └── agents_page.dart
 │   ├── company/
 │   │   ├── data/
+│   │   │   └── local_company_repository.dart
 │   │   └── domain/
+│   │       └── company.dart
 │   ├── office/
 │   │   └── presentation/
+│   │       └── office_page.dart
+│   ├── projects/
+│   │   ├── data/
+│   │   │   └── local_project_repository.dart
+│   │   └── domain/
+│   │       └── project.dart
 │   ├── settings/
 │   │   └── presentation/
+│   │       └── settings_page.dart
 │   └── tasks/
+│       ├── data/
+│       │   └── local_task_repository.dart
+│       ├── domain/
+│       │   └── task.dart
 │       └── presentation/
+│           └── tasks_page.dart
 └── main.dart
 
 test/
@@ -41,25 +58,34 @@ test/
 
 ## Feature growth convention
 
-When a feature needs business logic or persistence, expand that feature locally:
+When a feature needs more business logic, add an application layer locally:
 
 ```text
 features/<feature>/
 ├── domain/          # Framework-independent entities, policies, contracts
-├── application/     # Use cases and orchestration within the feature
+├── application/     # Use cases and feature-level orchestration
 ├── data/            # Repository implementations and data mapping
 └── presentation/    # Screens, widgets, and view models
 ```
 
-Do not create empty layers or placeholder abstractions in advance. A layer is introduced when it has real responsibilities and tests.
+Do not create empty layers or placeholder abstractions in advance. Introduce a layer when it has a real responsibility and tests.
+
+## Current implementation boundaries
+
+- Company, agent, project, and task records are persisted locally in SQLite through Drift's database executor and feature-owned repositories.
+- The current database schema also contains foundational tables for provider connections, model profiles, task dependencies, execution runs, agent messages, and approvals. These tables are schema groundwork only; they do **not** mean provider networking, secure credential storage, scheduling, or multi-agent execution is implemented.
+- Settings currently contains a placeholder screen. Provider configuration and credential management are not yet available in the UI.
+- API secrets must never be written to SQLite, logs, ordinary exports, or source control. The planned implementation stores secrets through a platform secure-storage adapter and persists only opaque secret references.
+- The current persistence implementation uses explicit SQL statements inside the database/data boundary. UI code must not issue SQL or depend on table names.
+- Provider adapters, secure-storage integration, and the execution runtime are planned features, not completed capabilities.
 
 ## Dependency direction
 
 - `app/` composes the application and connects top-level navigation.
-- `features/*/presentation` depends on its feature's application-facing interfaces, not directly on SQL or provider HTTP clients.
+- `features/*/presentation` depends on feature-facing interfaces and view state, not directly on SQL or provider HTTP clients.
 - `features/*/domain` must not import Flutter, plugins, or infrastructure packages.
 - `core/` contains small, stable primitives shared by multiple features. It must not become a dumping ground for feature-specific code.
-- Platform integrations are added behind narrow interfaces when the first real use case requires them.
+- Platform integrations are placed behind narrow interfaces.
 - Feature modules must not import another feature's private implementation. Cross-feature communication goes through explicit application contracts or shared domain types.
 
 ## Responsive layout baseline
@@ -68,12 +94,12 @@ Do not create empty layers or placeholder abstractions in advance. A layer is in
 - Medium: 600–839 logical pixels; navigation rail with labels.
 - Expanded: 840 logical pixels and above; extended navigation rail.
 
-These are initial design thresholds, not device classifications. Layouts must respond to available window width.
+These are initial design thresholds, not device classifications. Layouts respond to available window width.
 
 ## Deliberately deferred
 
-- Drift and drift_flutter provide the local SQLite database. Schema changes are versioned through AstraDatabase migrations.
-- Company and agent persistence currently use feature-owned repositories. Presentation screens consume repositories through the app composition root.
-- Provider adapters, secure credential storage, Riverpod, GoRouter, and native platform adapters remain deferred until their first concrete use case and platform tests.
-- Raw SQL is kept inside the data layer. UI code must not issue SQL or depend on database table names.
-- API secrets must never be stored in SQLite. Persist only a reference to a platform secure-storage entry.
+- Provider connections UI, API compatibility adapters, model-profile routing, and connection testing.
+- Secure credential storage on Android, iOS, Windows, Linux, and macOS.
+- Agent teams, task-graph scheduling, bounded execution, approval workflows, and persisted run recovery.
+- Pixel-art office rendering and accessible activity/timeline views.
+- Native platform adapters beyond the capabilities required by implemented features.
