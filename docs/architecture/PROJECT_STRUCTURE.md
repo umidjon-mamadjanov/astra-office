@@ -10,12 +10,19 @@ lib/
 │   ├── app_shell.dart
 │   └── astra_office_app.dart
 ├── core/
+│   ├── database/
+│   │   └── astra_database.dart
 │   └── design_system/
 │       ├── app_breakpoints.dart
 │       └── app_theme.dart
 ├── features/
 │   ├── agents/
+│   │   ├── data/
+│   │   ├── domain/
 │   │   └── presentation/
+│   ├── company/
+│   │   ├── data/
+│   │   └── domain/
 │   ├── office/
 │   │   └── presentation/
 │   ├── settings/
@@ -25,8 +32,11 @@ lib/
 └── main.dart
 
 test/
-└── app/
-    └── app_shell_test.dart
+├── app/
+│   └── app_shell_test.dart
+└── core/
+    └── database/
+        └── astra_database_test.dart
 ```
 
 ## Feature growth convention
@@ -62,4 +72,8 @@ These are initial design thresholds, not device classifications. Layouts must re
 
 ## Deliberately deferred
 
-Riverpod, GoRouter, Drift, provider adapters, secure storage, and native platform adapters are not added in this scaffold. Each dependency will be introduced with its first concrete use case, platform compatibility review, and tests. This avoids locking the project into infrastructure before the requirements are exercised.
+- Drift and drift_flutter provide the local SQLite database. Schema changes are versioned through AstraDatabase migrations.
+- Company and agent persistence currently use feature-owned repositories. Presentation screens consume repositories through the app composition root.
+- Provider adapters, secure credential storage, Riverpod, GoRouter, and native platform adapters remain deferred until their first concrete use case and platform tests.
+- Raw SQL is kept inside the data layer. UI code must not issue SQL or depend on database table names.
+- API secrets must never be stored in SQLite. Persist only a reference to a platform secure-storage entry.
