@@ -1,26 +1,213 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../company/data/local_company_repository.dart';
+import '../../company/domain/company.dart';
+import '../data/local_agent_repository.dart';
+import '../domain/agent.dart';
+
 class AgentsPage extends StatelessWidget {
-  const AgentsPage({super.key});
+  const AgentsPage({
+    super.key,
+    required this.companies,
+    required this.agents,
+  });
+
+  final LocalCompanyRepository companies;
+  final LocalAgentRepository agents;
+
+  Future<void> _createAgent(BuildContext context, String companyId) async {
+    final nameController = TextEditingController();
+    final roleController = TextEditingController();
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Create AI agent'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Agent name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: roleController,
+              decoration: const InputDecoration(
+                labelText: 'Role',
+                hintText: 'e.g. Researcher',
+              ),
+              onSubmitted: (_) => Navigator.of(dialogContext).pop((
+                nameController.text,
+                roleController.text,
+              )),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop((
+              nameController.text,
+              roleController.text,
+            )),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    roleController.dispose();
+
+    if (result == null ||
+        result.$1.trim().isEmpty ||
+        result.$2.trim().isEmpty) {
+      return;
+    }
+
+    try {
+      await agents.create(
+        companyId: companyId,
+        name: result.$1,
+        role: result.$2,
+      );
+    } on ArgumentError {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter both an agent name and role.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Company>>(
+      stream: companies.watchAll(),
+      builder: (context, companySnapshot) {
+        if (companySnapshot.hasError) {
+          return const Center(child: Text('Could not load company workspaces.'));
+        }
+        if (!companySnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final companyList = companySnapshot.data!;
+        if (companyList.isEmpty) {
+          return const _AgentEmptyState(
+            message: 'Create a company in Office before adding agents.',
+          );
+        }
+
+        final company = companyList.first;
+        return _CompanyAgentsView(
+          company: company,
+          agents: agents,
+          onCreate: () => _createAgent(context, company.id),
+        );
+      },
+    );
+  }
+}
+
+class _CompanyAgentsView extends StatelessWidget {
+  const _CompanyAgentsView({
+    required this.company,
+    required this.agents,
+    required this.onCreate,
+  });
+
+  final Company company;
+  final LocalAgentRepository agents;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AI team',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    Text(company.name),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: onCreate,
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('New agent'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Expanded(
+            child: StreamBuilder<List<Agent>>(
+              stream: agents.watchForCompany(company.id),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const _AgentEmptyState(
+                    message: 'Could not load agents.',
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final items = snapshot.data!;
+                if (items.isEmpty) {
+                  return const _AgentEmptyState(
+                    message: 'Your team is empty. Add the first AI agent.',
+                  );
+                }
+
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final agent = items[index];
+                    return Card(
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.smart_toy_outlined),
+                        ),
+                        title: Text(agent.name),
+                        subtitle: Text(agent.role),
+                        trailing: Chip(label: Text(agent.status)),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgentEmptyState extends StatelessWidget {
+  const _AgentEmptyState({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.groups_rounded, size: 48),
-            const SizedBox(height: 16),
-            Text('Agents', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            const Text(
-              'Create and configure your AI team here.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+        child: Text(message, textAlign: TextAlign.center),
       ),
     );
   }
