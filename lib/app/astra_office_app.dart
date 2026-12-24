@@ -29,9 +29,7 @@ class _OfficeHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Astra Office'),
-      ),
+      appBar: AppBar(title: const Text('Astra Office')),
       body: const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
