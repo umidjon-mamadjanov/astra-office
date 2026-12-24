@@ -1,6 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:astra_office/app/app.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('shows the Astra Office foundation screen', (tester) async {
