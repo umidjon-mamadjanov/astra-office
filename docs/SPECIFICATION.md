@@ -4,7 +4,7 @@
 - **Product:** Astra Office
 - **Repository:** `umidjon-mamadjanov/astra-office`
 - **License:** Apache License 2.0
-- **Application model:** Local-first, cloud-AI-enabled client
+- **Application model:** Local-first, cloud-AI-enabled cross-platform client
 
 ## 1. Product summary
 
@@ -19,7 +19,8 @@ The office is a visualization and control surface. An animated character must re
 3. Support user-selected cloud AI providers through replaceable adapters.
 4. Keep company data on the user's device by default.
 5. Avoid requiring an Astra-operated backend for the first usable release.
-6. Build from one Flutter codebase for Android, iOS, Windows, Linux, and macOS.
+6. Build one shared Flutter/Dart application for Android, iOS, Windows, Linux, and macOS.
+7. Adapt navigation and interaction to phone, tablet, and desktop form factors without forking business logic.
 
 ## 3. Non-goals for the MVP
 
@@ -31,7 +32,7 @@ The office is a visualization and control surface. An animated character must re
 - Guaranteed background execution while a mobile application is suspended.
 - Web deployment in the initial platform commitment.
 
-These items require separate product, security, and infrastructure decisions.
+These items require separate product, security, and infrastructure decisions. Web can be evaluated later as a separate target with its own browser capability and persistence constraints.
 
 ## 4. Target users and primary use cases
 
@@ -60,28 +61,19 @@ The user can create, rename, edit, and delete a local company. A company has a u
 
 ### FR-02: Office visualization
 
-The application displays a 2D pixel-art office. The initial scene includes a small set of rooms and workstations. Users can select an agent to inspect its profile and current task.
+The application displays a 2D pixel-art office. The initial scene includes a small set of rooms and workstations. Users can select an agent to inspect its profile and current task. An accessible list-based view must expose the same essential information without requiring interaction with the animated scene.
 
 ### FR-03: Agent management
 
-The user can create, edit, duplicate, disable, and delete agents. An agent configuration includes:
-- Name and avatar
-- Role and department
-- Instructions/personality
-- Selected provider and model
-- Skills/capabilities
-- Allowed tools and permissions
-- Memory settings
-- Enabled/disabled state
+The user can create, edit, duplicate, disable, and delete agents. An agent configuration includes name, avatar, role, department, instructions/personality, selected provider and model, skills/capabilities, allowed tools and permissions, memory settings, and enabled/disabled state.
 
 ### FR-04: Task management
 
-Tasks include title, description, status, priority, assigned agent, timestamps, optional dependencies, and output references. Initial statuses are:
-`draft`, `pending`, `assigned`, `running`, `needs_review`, `completed`, `failed`, and `cancelled`.
+Tasks include title, description, status, priority, assigned agent, timestamps, optional dependencies, and output references. Initial statuses are `draft`, `pending`, `assigned`, `running`, `needs_review`, `completed`, `failed`, and `cancelled`.
 
 ### FR-05: Orchestration
 
-The orchestration layer can create a task plan, assign tasks, pass only necessary context, record events, and collect outputs. The MVP should favor deterministic, inspectable sequential workflows. Parallel execution is a later enhancement.
+The orchestration layer can create a task plan, assign tasks, pass only necessary context, record events, and collect outputs. The MVP favors deterministic, inspectable sequential workflows. Parallel execution is a later enhancement.
 
 ### FR-06: Human approval
 
@@ -103,15 +95,24 @@ Company, agent, project, task, event, and memory metadata are stored locally. Da
 
 Network failures, rate limits, invalid credentials, unsupported models, malformed responses, and interrupted tasks must produce understandable errors and a recoverable task state.
 
+### FR-11: Adaptive cross-platform UI
+
+The app adapts navigation, panel arrangement, input behavior, and office controls to compact, medium, and expanded layouts. Essential workflows must be available on every supported target, even if the interaction pattern differs.
+
+### FR-12: Platform capability fallback
+
+When a platform does not support a capability (for example, a particular background task or native notification behavior), the application explains the limitation and provides a safe alternative.
+
 ## 6. Non-functional requirements
 
 - **Privacy:** Local data is not uploaded to Astra infrastructure by default.
-- **Security:** Secrets are excluded from source control and protected using platform secure storage where available.
+- **Security:** Secrets are excluded from source control and protected using platform secure storage where available. Client-side storage is not a guarantee against a compromised device.
 - **Reliability:** Task transitions and execution events are persisted so interrupted work can be diagnosed.
-- **Accessibility:** Important controls have semantic labels, keyboard navigation where applicable, and readable contrast.
+- **Accessibility:** Important controls have semantic labels, keyboard navigation where applicable, and readable contrast. The office scene has a non-animated accessible alternative.
 - **Performance:** The office scene should remain responsive on supported target devices; rendering performance must be profiled before optimization decisions.
 - **Maintainability:** Provider integrations, persistence, orchestration, and presentation are separated behind interfaces.
-- **Portability:** Shared business logic is written in Dart and platform-specific functionality is isolated.
+- **Portability:** Shared business logic is written in Dart; platform-specific functionality is isolated behind capability adapters.
+- **Responsive design:** Compact phone, medium tablet, and expanded desktop layouts are explicitly tested.
 
 ## 7. Proposed technology stack
 
@@ -124,10 +125,11 @@ Network failures, rate limits, invalid credentials, unsupported models, malforme
 | Persistence | SQLite + Drift |
 | HTTP | Dio |
 | Streaming | Provider-specific streaming adapter (SSE or equivalent) |
-| Secret storage | OS-backed secure storage plugin |
+| Secret storage | OS-backed secure storage plugin, validated per platform |
+| Platform integration | Flutter plugins and narrow native adapters where needed |
 | Data models | Immutable typed models; code generation where useful |
-| Testing | Dart tests, widget tests, integration tests |
-| CI | GitHub Actions |
+| Testing | Dart unit tests, widget tests, integration tests, platform smoke tests |
+| CI | GitHub Actions with platform-specific runners |
 
 Dependencies must be reviewed for maintenance, platform support, security, and license compatibility before adoption.
 
@@ -171,21 +173,24 @@ AI output is untrusted input. Never execute generated shell commands, scripts, S
 - Provide a way to remove provider credentials and delete local company data.
 - Do not transmit local company data to any service except the provider requests explicitly initiated by the user.
 
-## 11. Platform requirements
+## 11. Platform requirements and validation
 
-Initial targets:
-- Android
-- iOS
-- Windows
-- Linux
-- macOS
+Initial targets are Android, iOS, Windows, Linux, and macOS. One Flutter codebase is used, with platform-specific adapters and packaging workflows.
 
-Build and release support will be introduced incrementally. iOS distribution requires the Apple toolchain and signing workflow. Desktop packaging and platform-specific secure storage must be verified independently.
+| Target | Primary UX | Required validation |
+|---|---|---|
+| Android | Touch-first | App lifecycle, secure storage, permissions, APK/AAB build |
+| iOS | Touch-first | Keychain, sandbox, lifecycle, signing and device build |
+| Windows | Keyboard/pointer | Window sizing, file dialogs, credential storage, installer |
+| Linux | Keyboard/pointer | Distribution packaging, file access, secret-service availability |
+| macOS | Keyboard/pointer | Keychain, sandbox, signing/notarization and app bundle |
+
+The project must not claim full release readiness for a platform until its build and smoke tests pass. iOS builds require Apple's toolchain on macOS. Background execution is subject to each operating system's restrictions; mobile agents are not guaranteed to run continuously while the app is suspended.
 
 ## 12. MVP acceptance criteria
 
 The MVP is acceptable when a user can:
-1. Install and launch the application on at least one supported development platform.
+1. Install and launch the application on a validated supported development platform.
 2. Create a company and at least one department.
 3. Create and configure three agents.
 4. Connect one supported cloud AI provider using their own credentials.
@@ -195,6 +200,8 @@ The MVP is acceptable when a user can:
 8. Inspect task outputs and execution history.
 9. Close and reopen the application without losing persisted company data.
 10. Run automated unit and widget tests in CI.
+11. Pass compact and expanded layout tests.
+12. Build and smoke-test each platform before marking that platform as supported for release.
 
 ## 13. Open questions
 
@@ -203,5 +210,6 @@ The MVP is acceptable when a user can:
 - Which pixel-art asset style and dimensions will be used?
 - Should long-term memory begin as user-curated notes before semantic retrieval is introduced?
 - Which export format should be supported first?
+- Which native plugins meet the security, maintenance, and license requirements on all target platforms?
 
 These decisions should be recorded before implementation reaches the affected module.
