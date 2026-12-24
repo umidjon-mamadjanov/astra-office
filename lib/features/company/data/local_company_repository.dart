@@ -54,16 +54,7 @@ class LocalCompanyRepository {
   }
 
   Stream<List<Company>> watchAll() {
-    return _database
-        .customSelect(
-          '''
-          SELECT id, name, created_at, updated_at
-          FROM companies
-          ORDER BY created_at ASC
-          ''',
-        )
-        .watch()
-        .map((rows) => rows.map(_mapRow).toList(growable: false));
+    return _watchCompanies();
   }
 
   Stream<List<Company>> _watchCompanies() async* {
