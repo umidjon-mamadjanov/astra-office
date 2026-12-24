@@ -7,6 +7,8 @@ import '../features/agents/presentation/agents_page.dart';
 import '../features/company/data/local_company_repository.dart';
 import '../features/office/presentation/office_page.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/projects/data/local_project_repository.dart';
+import '../features/tasks/data/local_task_repository.dart';
 import '../features/tasks/presentation/tasks_page.dart';
 
 class AppShell extends StatefulWidget {
@@ -46,12 +48,16 @@ class _AppShellState extends State<AppShell> {
 
   late final LocalCompanyRepository _companies;
   late final LocalAgentRepository _agents;
+  late final LocalProjectRepository _projects;
+  late final LocalTaskRepository _tasks;
 
   @override
   void initState() {
     super.initState();
     _companies = LocalCompanyRepository(widget.database);
     _agents = LocalAgentRepository(widget.database);
+    _projects = LocalProjectRepository(widget.database);
+    _tasks = LocalTaskRepository(widget.database);
   }
 
   void _selectDestination(int index) {
@@ -68,7 +74,11 @@ class _AppShellState extends State<AppShell> {
 
         final pages = <Widget>[
           OfficePage(companies: _companies),
-          const TasksPage(),
+          TasksPage(
+            companies: _companies,
+            projects: _projects,
+            tasks: _tasks,
+          ),
           AgentsPage(companies: _companies, agents: _agents),
           const SettingsPage(),
         ];

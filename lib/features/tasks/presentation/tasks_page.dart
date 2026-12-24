@@ -1,44 +1,448 @@
 import 'package:material_ui/material_ui.dart';
 
-class TasksPage extends StatelessWidget {
-  const TasksPage({super.key});
+import '../../company/data/local_company_repository.dart';
+import '../../company/domain/company.dart';
+import '../../projects/data/local_project_repository.dart';
+import '../../projects/domain/project.dart';
+import '../data/local_task_repository.dart';
+import '../domain/task.dart';
+
+class TasksPage extends StatefulWidget {
+  const TasksPage({
+    super.key,
+    required this.companies,
+    required this.projects,
+    required this.tasks,
+  });
+
+  final LocalCompanyRepository companies;
+  final LocalProjectRepository projects;
+  final LocalTaskRepository tasks;
+
+  @override
+  State<TasksPage> createState() => _TasksPageState();
+}
+
+class _TasksPageState extends State<TasksPage> {
+  String? _selectedCompanyId;
 
   @override
   Widget build(BuildContext context) {
-    return const _WorkspacePlaceholder(
-      icon: Icons.task_alt_rounded,
-      title: 'Tasks',
-      description: 'Project tasks and execution history will appear here.',
+    return StreamBuilder<List<Company>>(
+      stream: widget.companies.watchAll(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('Could not load companies.'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final companies = snapshot.data!;
+        if (companies.isEmpty) {
+          return const _TaskEmptyState(
+            message: 'Create a company in Office before creating projects.',
+          );
+        }
+
+        final company = companies.firstWhere(
+          (item) => item.id == _selectedCompanyId,
+          orElse: () => companies.first,
+        );
+
+        return _CompanyProjectsView(
+          company: company,
+          companies: companies,
+          projects: widget.projects,
+          tasks: widget.tasks,
+          onCompanyChanged: (value) {
+            if (value == null) return;
+            setState(() => _selectedCompanyId = value.id);
+          },
+        );
+      },
     );
   }
 }
 
-class _WorkspacePlaceholder extends StatelessWidget {
-  const _WorkspacePlaceholder({
-    required this.icon,
-    required this.title,
-    required this.description,
+class _CompanyProjectsView extends StatefulWidget {
+  const _CompanyProjectsView({
+    required this.company,
+    required this.companies,
+    required this.projects,
+    required this.tasks,
+    required this.onCompanyChanged,
   });
 
-  final IconData icon;
-  final String title;
-  final String description;
+  final Company company;
+  final List<Company> companies;
+  final LocalProjectRepository projects;
+  final LocalTaskRepository tasks;
+  final ValueChanged<Company?> onCompanyChanged;
+
+  @override
+  State<_CompanyProjectsView> createState() => _CompanyProjectsViewState();
+}
+
+class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
+  String? _selectedProjectId;
+
+  Future<void> _createProject() async {
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _CreateProjectDialog(),
+    );
+    if (result == null || result.$1.trim().isEmpty) return;
+
+    try {
+      final project = await widget.projects.create(
+        companyId: widget.company.id,
+        name: result.$1,
+        description: result.$2,
+      );
+      if (mounted) setState(() => _selectedProjectId = project.id);
+    } on ArgumentError {
+      if (!mounted) return;
+      _showMessage('Enter a project name.');
+    }
+  }
+
+  Future<void> _createTask(Project project) async {
+    final result = await showDialog<(String, String, String)>(
+      context: context,
+      builder: (_) => const _CreateTaskDialog(),
+    );
+    if (result == null || result.$1.trim().isEmpty) return;
+
+    try {
+      await widget.tasks.create(
+        projectId: project.id,
+        title: result.$1,
+        description: result.$2,
+        priority: result.$3,
+      );
+    } on ArgumentError {
+      if (!mounted) return;
+      _showMessage('Check the task title and priority.');
+    }
+  }
+
+  Future<void> _updateTaskStatus(Task task, String status) async {
+    try {
+      await widget.tasks.updateStatus(id: task.id, status: status);
+    } on ArgumentError {
+      if (!mounted) return;
+      _showMessage('That task status is not supported.');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Project>>(
+      stream: widget.projects.watchForCompany(widget.company.id),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const _TaskEmptyState(message: 'Could not load projects.');
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final projectList = snapshot.data!;
+        final selectedProject = projectList.isEmpty
+            ? null
+            : projectList.firstWhere(
+                (item) => item.id == _selectedProjectId,
+                orElse: () => projectList.first,
+              );
+
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Projects & tasks',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _createProject,
+                    icon: const Icon(Icons.create_new_folder_outlined),
+                    label: const Text('New project'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              DropdownButton<Company>(
+                value: widget.company,
+                isExpanded: true,
+                onChanged: widget.onCompanyChanged,
+                items: [
+                  for (final company in widget.companies)
+                    DropdownMenuItem(
+                      value: company,
+                      child: Text(company.name),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (selectedProject == null)
+                const Expanded(
+                  child: _TaskEmptyState(
+                    message: 'No project yet. Create your first project.',
+                  ),
+                )
+              else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButton<Project>(
+                        value: selectedProject,
+                        isExpanded: true,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _selectedProjectId = value.id);
+                        },
+                        items: [
+                          for (final project in projectList)
+                            DropdownMenuItem(
+                              value: project,
+                              child: Text(project.name),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton.icon(
+                      onPressed: () => _createTask(selectedProject),
+                      icon: const Icon(Icons.add_task),
+                      label: const Text('Add task'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: StreamBuilder<List<Task>>(
+                    stream: widget.tasks.watchForProject(selectedProject.id),
+                    builder: (context, taskSnapshot) {
+                      if (taskSnapshot.hasError) {
+                        return const _TaskEmptyState(
+                          message: 'Could not load tasks.',
+                        );
+                      }
+                      if (!taskSnapshot.hasData) {
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+
+                      final taskList = taskSnapshot.data!;
+                      if (taskList.isEmpty) {
+                        return const _TaskEmptyState(
+                          message: 'No tasks yet. Add the first task.',
+                        );
+                      }
+
+                      return ListView.separated(
+                        itemCount: taskList.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final task = taskList[index];
+                          return Card(
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.task_alt_rounded),
+                              ),
+                              title: Text(task.title),
+                              subtitle: Text(
+                                '${task.priority.toUpperCase()}'
+                                '${task.description.isEmpty ? '' : ' • ${task.description}'}',
+                              ),
+                              trailing: DropdownButton<String>(
+                                value: task.status,
+                                onChanged: (status) {
+                                  if (status == null) return;
+                                  _updateTaskStatus(task, status);
+                                },
+                                items: [
+                                  for (final status
+                                      in LocalTaskRepository.statuses)
+                                    DropdownMenuItem(
+                                      value: status,
+                                      child: Text(
+                                        status.replaceAll('_', ' '),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CreateProjectDialog extends StatefulWidget {
+  const _CreateProjectDialog();
+
+  @override
+  State<_CreateProjectDialog> createState() => _CreateProjectDialogState();
+}
+
+class _CreateProjectDialogState extends State<_CreateProjectDialog> {
+  final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop((
+      _nameController.text,
+      _descriptionController.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create project'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Project name'),
+            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Description'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
+      ],
+    );
+  }
+}
+
+class _CreateTaskDialog extends StatefulWidget {
+  const _CreateTaskDialog();
+
+  @override
+  State<_CreateTaskDialog> createState() => _CreateTaskDialogState();
+}
+
+class _CreateTaskDialogState extends State<_CreateTaskDialog> {
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  String _priority = 'normal';
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop((
+      _titleController.text,
+      _descriptionController.text,
+      _priority,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create task'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _titleController,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Task title'),
+            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Description'),
+            maxLines: 2,
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _priority,
+            decoration: const InputDecoration(labelText: 'Priority'),
+            items: [
+              for (final priority in LocalTaskRepository.priorities)
+                DropdownMenuItem(
+                  value: priority,
+                  child: Text(priority.toUpperCase()),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _priority = value);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
+      ],
+    );
+  }
+}
+
+class _TaskEmptyState extends StatelessWidget {
+  const _TaskEmptyState({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48),
-            const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(description, textAlign: TextAlign.center),
-          ],
-        ),
+        child: Text(message, textAlign: TextAlign.center),
       ),
     );
   }

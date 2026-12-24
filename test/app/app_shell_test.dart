@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Project tasks and execution history will appear here.'),
+      find.text('Create a company in Office before creating projects.'),
       findsOneWidget,
     );
   });
@@ -92,6 +92,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Astra Labs'), findsOneWidget);
+  });
+
+  testWidgets('creates a project and a task', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await LocalCompanyRepository(database).create(name: 'Astra Labs');
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasks').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New project'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Website');
+    await tester.enterText(find.byType(TextField).at(1), 'Company website');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Website'), findsOneWidget);
+    await tester.tap(find.text('Add task'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Build homepage');
+    await tester.enterText(find.byType(TextField).at(1), 'Create first page');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Build homepage'), findsOneWidget);
   });
 
   testWidgets('creates and displays an AI agent', (tester) async {

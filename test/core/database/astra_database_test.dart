@@ -1,6 +1,8 @@
 import 'package:astra_office/core/database/astra_database.dart';
 import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
+import 'package:astra_office/features/projects/data/local_project_repository.dart';
+import 'package:astra_office/features/tasks/data/local_task_repository.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,11 +10,15 @@ void main() {
   late AstraDatabase database;
   late LocalCompanyRepository companies;
   late LocalAgentRepository agents;
+  late LocalProjectRepository projects;
+  late LocalTaskRepository tasks;
 
   setUp(() {
     database = AstraDatabase.forTesting(NativeDatabase.memory());
     companies = LocalCompanyRepository(database);
     agents = LocalAgentRepository(database);
+    projects = LocalProjectRepository(database);
+    tasks = LocalTaskRepository(database);
   });
 
   tearDown(() async {
@@ -51,6 +57,63 @@ void main() {
 
     expect(await companies.getAll(), isEmpty);
     expect(await agents.getForCompany(company.id), isEmpty);
+  });
+
+  test('persists projects and tasks and updates task status', () async {
+    final company = await companies.create(name: 'Astra Labs');
+    final project = await projects.create(
+      companyId: company.id,
+      name: 'Mobile app',
+      description: 'Build the first release',
+    );
+    final task = await tasks.create(
+      projectId: project.id,
+      title: 'Build local storage',
+      priority: 'high',
+    );
+
+    await tasks.updateStatus(id: task.id, status: 'completed');
+    final storedProjects = await projects.getForCompany(company.id);
+    final storedTasks = await tasks.getForProject(project.id);
+
+    expect(storedProjects.single.name, 'Mobile app');
+    expect(storedTasks.single.title, 'Build local storage');
+    expect(storedTasks.single.priority, 'high');
+    expect(storedTasks.single.status, 'completed');
+  });
+
+  test('deleting a project cascades to its tasks', () async {
+    final company = await companies.create(name: 'Astra Labs');
+    final project = await projects.create(
+      companyId: company.id,
+      name: 'Website',
+    );
+    await tasks.create(projectId: project.id, title: 'Create homepage');
+
+    await projects.delete(project.id);
+
+    expect(await projects.getForCompany(company.id), isEmpty);
+    expect(await tasks.getForProject(project.id), isEmpty);
+  });
+
+  test('rejects invalid project names, task titles and task states', () async {
+    final company = await companies.create(name: 'Astra Labs');
+    await expectLater(
+      projects.create(companyId: company.id, name: '  '),
+      throwsArgumentError,
+    );
+    final project = await projects.create(
+      companyId: company.id,
+      name: 'Website',
+    );
+    await expectLater(
+      tasks.create(projectId: project.id, title: '  '),
+      throwsArgumentError,
+    );
+    await expectLater(
+      tasks.updateStatus(id: 'missing', status: 'made_up'),
+      throwsArgumentError,
+    );
   });
 
   test('rejects blank company and agent names', () async {
