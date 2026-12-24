@@ -29,6 +29,7 @@ class LocalTaskRepository {
     required String title,
     String description = '',
     String priority = 'normal',
+    String? assignedAgentId,
   }) async {
     final normalizedTitle = title.trim();
     if (normalizedTitle.isEmpty) {
@@ -36,6 +37,9 @@ class LocalTaskRepository {
     }
     if (!priorities.contains(priority)) {
       throw ArgumentError.value(priority, 'priority', 'Unknown task priority.');
+    }
+    if (assignedAgentId != null) {
+      await _validateAgentAssignment(projectId, assignedAgentId);
     }
 
     final now = DateTime.now().toUtc();
@@ -46,8 +50,8 @@ class LocalTaskRepository {
       '''
       INSERT INTO tasks (
         id, project_id, title, description, status, priority,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)
+        assigned_agent_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)
       ''',
       variables: [
         Variable.withString(id),
@@ -55,6 +59,10 @@ class LocalTaskRepository {
         Variable.withString(normalizedTitle),
         Variable.withString(normalizedDescription),
         Variable.withString(priority),
+        if (assignedAgentId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(assignedAgentId),
         Variable.withInt(now.microsecondsSinceEpoch),
         Variable.withInt(now.microsecondsSinceEpoch),
       ],
@@ -68,7 +76,8 @@ class LocalTaskRepository {
       description: normalizedDescription,
       status: 'pending',
       priority: priority,
-      assignedAgentId: null,
+      assignedAgentId: assignedAgentId,
+      assignedAgentName: null,
       createdAt: now,
       updatedAt: now,
     );
@@ -78,11 +87,13 @@ class LocalTaskRepository {
     final rows = await _database
         .customSelect(
           '''
-      SELECT id, project_id, title, description, status, priority,
-             assigned_agent_id, created_at, updated_at
-      FROM tasks
-      WHERE project_id = ?
-      ORDER BY created_at DESC
+      SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority,
+             t.assigned_agent_id, a.name AS assigned_agent_name,
+             t.created_at, t.updated_at
+      FROM tasks t
+      LEFT JOIN agents a ON a.id = t.assigned_agent_id
+      WHERE t.project_id = ?
+      ORDER BY t.created_at DESC
       ''',
           variables: [Variable.withString(projectId)],
         )
@@ -123,6 +134,54 @@ class LocalTaskRepository {
     _database.notifyUpdates({const TableUpdate('tasks')});
   }
 
+  Future<void> assignAgent({
+    required String taskId,
+    required String? agentId,
+  }) async {
+    if (agentId != null) {
+      final rows = await _database
+          .customSelect(
+            '''
+        SELECT 1
+        FROM tasks t
+        INNER JOIN projects p ON p.id = t.project_id
+        INNER JOIN agents a ON a.company_id = p.company_id
+        WHERE t.id = ? AND a.id = ?
+        LIMIT 1
+        ''',
+            variables: [
+              Variable.withString(taskId),
+              Variable.withString(agentId),
+            ],
+          )
+          .get();
+      if (rows.isEmpty) {
+        throw ArgumentError.value(
+          agentId,
+          'agentId',
+          'Agent must belong to the task company.',
+        );
+      }
+    }
+
+    await _database.customUpdate(
+      '''
+      UPDATE tasks
+      SET assigned_agent_id = ?, updated_at = ?
+      WHERE id = ?
+      ''',
+      variables: [
+        if (agentId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(agentId),
+        Variable.withInt(DateTime.now().toUtc().microsecondsSinceEpoch),
+        Variable.withString(taskId),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('tasks')});
+  }
+
   Future<void> delete(String id) async {
     await _database.customUpdate(
       'DELETE FROM tasks WHERE id = ?',
@@ -134,6 +193,34 @@ class LocalTaskRepository {
     });
   }
 
+  Future<void> _validateAgentAssignment(
+    String projectId,
+    String agentId,
+  ) async {
+    final rows = await _database
+        .customSelect(
+          '''
+      SELECT 1
+      FROM projects p
+      INNER JOIN agents a ON a.company_id = p.company_id
+      WHERE p.id = ? AND a.id = ?
+      LIMIT 1
+      ''',
+          variables: [
+            Variable.withString(projectId),
+            Variable.withString(agentId),
+          ],
+        )
+        .get();
+    if (rows.isEmpty) {
+      throw ArgumentError.value(
+        agentId,
+        'assignedAgentId',
+        'Agent must belong to the project company.',
+      );
+    }
+  }
+
   Task _mapRow(QueryRow row) {
     return Task(
       id: row.read<String>('id'),
@@ -143,6 +230,7 @@ class LocalTaskRepository {
       status: row.read<String>('status'),
       priority: row.read<String>('priority'),
       assignedAgentId: row.readNullable<String>('assigned_agent_id'),
+      assignedAgentName: row.readNullable<String>('assigned_agent_name'),
       createdAt: DateTime.fromMicrosecondsSinceEpoch(
         row.read<int>('created_at'),
         isUtc: true,

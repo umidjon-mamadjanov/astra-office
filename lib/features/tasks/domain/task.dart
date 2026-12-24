@@ -7,6 +7,7 @@ class Task {
     required this.status,
     required this.priority,
     required this.assignedAgentId,
+    required this.assignedAgentName,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -18,6 +19,7 @@ class Task {
   final String status;
   final String priority;
   final String? assignedAgentId;
+  final String? assignedAgentName;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

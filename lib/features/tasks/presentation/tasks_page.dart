@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../company/data/local_company_repository.dart';
 import '../../company/domain/company.dart';
+import '../../agents/data/local_agent_repository.dart';
+import '../../agents/domain/agent.dart';
 import '../../projects/data/local_project_repository.dart';
 import '../../projects/domain/project.dart';
 import '../data/local_task_repository.dart';
@@ -13,11 +15,13 @@ class TasksPage extends StatefulWidget {
     required this.companies,
     required this.projects,
     required this.tasks,
+    required this.agents,
   });
 
   final LocalCompanyRepository companies;
   final LocalProjectRepository projects;
   final LocalTaskRepository tasks;
+  final LocalAgentRepository agents;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -55,6 +59,7 @@ class _TasksPageState extends State<TasksPage> {
           companies: companies,
           projects: widget.projects,
           tasks: widget.tasks,
+          agents: widget.agents,
           onCompanyChanged: (value) {
             if (value == null) return;
             setState(() => _selectedCompanyId = value.id);
@@ -71,6 +76,7 @@ class _CompanyProjectsView extends StatefulWidget {
     required this.companies,
     required this.projects,
     required this.tasks,
+    required this.agents,
     required this.onCompanyChanged,
   });
 
@@ -78,6 +84,7 @@ class _CompanyProjectsView extends StatefulWidget {
   final List<Company> companies;
   final LocalProjectRepository projects;
   final LocalTaskRepository tasks;
+  final LocalAgentRepository agents;
   final ValueChanged<Company?> onCompanyChanged;
 
   @override
@@ -108,9 +115,13 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
   }
 
   Future<void> _createTask(Project project) async {
-    final result = await showDialog<(String, String, String)>(
+    final availableAgents = await widget.agents.getForCompany(
+      widget.company.id,
+    );
+    if (!mounted) return;
+    final result = await showDialog<(String, String, String, String)>(
       context: context,
-      builder: (_) => const _CreateTaskDialog(),
+      builder: (_) => _CreateTaskDialog(agents: availableAgents),
     );
     if (result == null || result.$1.trim().isEmpty) return;
 
@@ -120,6 +131,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
         title: result.$1,
         description: result.$2,
         priority: result.$3,
+        assignedAgentId: result.$4.isEmpty ? null : result.$4,
       );
     } on ArgumentError {
       if (!mounted) return;
@@ -261,7 +273,8 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                               title: Text(task.title),
                               subtitle: Text(
                                 '${task.priority.toUpperCase()}'
-                                '${task.description.isEmpty ? '' : ' • ${task.description}'}',
+                                '${task.description.isEmpty ? '' : ' • ${task.description}'}'
+                                '${task.assignedAgentName == null ? '' : ' • ${task.assignedAgentName}'}',
                               ),
                               trailing: DropdownButton<String>(
                                 value: task.status,
@@ -350,7 +363,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
 }
 
 class _CreateTaskDialog extends StatefulWidget {
-  const _CreateTaskDialog();
+  const _CreateTaskDialog({required this.agents});
+
+  final List<Agent> agents;
 
   @override
   State<_CreateTaskDialog> createState() => _CreateTaskDialogState();
@@ -360,6 +375,7 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   String _priority = 'normal';
+  String _assignedAgentId = '';
 
   @override
   void dispose() {
@@ -369,9 +385,12 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   }
 
   void _submit() {
-    Navigator.of(
-      context,
-    ).pop((_titleController.text, _descriptionController.text, _priority));
+    Navigator.of(context).pop((
+      _titleController.text,
+      _descriptionController.text,
+      _priority,
+      _assignedAgentId,
+    ));
   }
 
   @override
@@ -406,6 +425,22 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
             ],
             onChanged: (value) {
               if (value != null) setState(() => _priority = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _assignedAgentId,
+            decoration: const InputDecoration(labelText: 'Assign to agent'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Unassigned')),
+              for (final agent in widget.agents)
+                DropdownMenuItem(
+                  value: agent.id,
+                  child: Text('${agent.name} — ${agent.role}'),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _assignedAgentId = value);
             },
           ),
         ],

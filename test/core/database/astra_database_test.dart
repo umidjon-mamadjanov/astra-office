@@ -66,10 +66,16 @@ void main() {
       name: 'Mobile app',
       description: 'Build the first release',
     );
+    final researcher = await agents.create(
+      companyId: company.id,
+      name: 'Researcher',
+      role: 'Research',
+    );
     final task = await tasks.create(
       projectId: project.id,
       title: 'Build local storage',
       priority: 'high',
+      assignedAgentId: researcher.id,
     );
 
     await tasks.updateStatus(id: task.id, status: 'completed');
@@ -80,6 +86,8 @@ void main() {
     expect(storedTasks.single.title, 'Build local storage');
     expect(storedTasks.single.priority, 'high');
     expect(storedTasks.single.status, 'completed');
+    expect(storedTasks.single.assignedAgentId, researcher.id);
+    expect(storedTasks.single.assignedAgentName, 'Researcher');
   });
 
   test('deleting a project cascades to its tasks', () async {
@@ -112,6 +120,21 @@ void main() {
     );
     await expectLater(
       tasks.updateStatus(id: 'missing', status: 'made_up'),
+      throwsArgumentError,
+    );
+
+    final otherCompany = await companies.create(name: 'Other Labs');
+    final otherAgent = await agents.create(
+      companyId: otherCompany.id,
+      name: 'External agent',
+      role: 'Not in this project',
+    );
+    await expectLater(
+      tasks.create(
+        projectId: project.id,
+        title: 'Invalid assignment',
+        assignedAgentId: otherAgent.id,
+      ),
       throwsArgumentError,
     );
   });
