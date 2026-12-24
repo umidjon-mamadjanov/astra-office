@@ -29,22 +29,23 @@ class LocalAgentRepository {
     final id = _uuid.v4();
     final normalizedInstructions = instructions.trim();
 
-    await _database.customStatement(
+    await _database.customUpdate(
       '''
       INSERT INTO agents (
         id, company_id, name, role, instructions, status,
         created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?)
       ''',
-      [
-        id,
-        companyId,
-        normalizedName,
-        normalizedRole,
-        normalizedInstructions,
-        now.microsecondsSinceEpoch,
-        now.microsecondsSinceEpoch,
+      variables: [
+        Variable.withString(id),
+        Variable.withString(companyId),
+        Variable.withString(normalizedName),
+        Variable.withString(normalizedRole),
+        Variable.withString(normalizedInstructions),
+        Variable.withInt(now.microsecondsSinceEpoch),
+        Variable.withInt(now.microsecondsSinceEpoch),
       ],
+      updates: {TableUpdate.onTableName('agents')},
     );
 
     return Agent(
@@ -85,15 +86,17 @@ class LocalAgentRepository {
           ORDER BY created_at ASC
           ''',
           variables: [Variable.withString(companyId)],
+          readsFrom: {TableUpdate.onTableName('agents')},
         )
         .watch()
         .map((rows) => rows.map(_mapRow).toList(growable: false));
   }
 
   Future<void> delete(String id) async {
-    await _database.customStatement(
+    await _database.customUpdate(
       'DELETE FROM agents WHERE id = ?',
-      [id],
+      variables: [Variable.withString(id)],
+      updates: {TableUpdate.onTableName('agents')},
     );
   }
 
