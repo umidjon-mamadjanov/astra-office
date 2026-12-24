@@ -9,25 +9,26 @@ This roadmap is outcome-based. A phase is complete only when its acceptance crit
 - [x] Define five initial target platforms and shared Flutter architecture.
 - [x] Define BYOK provider connections and provider adapter model.
 - [x] Define multi-agent orchestration as a core capability.
-- [ ] Add Flutter project scaffold.
-- [ ] Add formatting, analysis, and test commands.
-- [ ] Add GitHub Actions CI.
-- [ ] Add architecture decision records.
+- [x] Add the initial Flutter application scaffold and welcome screen.
+- [x] Add formatting, static analysis, and widget test commands.
+- [x] Add GitHub Actions CI for formatting, analysis, and tests.
+- [x] Add architecture decision records.
 
-**Exit criteria:** A clean Flutter app builds on the primary development platform and automated checks pass.
+**Exit criteria:** Product and architecture baseline is documented; the minimal Flutter shell exists; formatting, static analysis, and widget tests pass in CI. Platform-specific installable builds are validated in Phase 1 and Phase 6, not implied by this milestone.
 
 ## Phase 1 — Cross-platform application foundation
 
-- [ ] Shared Flutter/Dart project structure.
-- [ ] Responsive design system: compact, medium, expanded.
-- [ ] App navigation and adaptive workspace shell.
-- [ ] Platform capability interfaces.
-- [ ] Secure-storage adapter and capability checks.
-- [ ] SQLite/Drift schema and migrations.
-- [ ] Company and department CRUD.
-- [ ] Local backup/export baseline.
+- [ ] Complete the shared Flutter/Dart project structure.
+- [ ] Add responsive design system: compact, medium, expanded.
+- [ ] Add app navigation and adaptive workspace shell.
+- [ ] Add platform capability interfaces.
+- [ ] Add secure-storage adapter and capability checks.
+- [ ] Add SQLite/Drift schema and migrations.
+- [ ] Add company and department CRUD.
+- [ ] Add local backup/export baseline.
+- [ ] Generate and validate platform runner projects for the initial target matrix.
 
-**Exit criteria:** Company data persists across restarts; app shell works on at least Android and one desktop target, with remaining targets added to the validation matrix.
+**Exit criteria:** Company data persists across restarts; the app shell builds and launches on at least Android and one desktop target, with remaining targets added to the validation matrix.
 
 ## Phase 2 — Pixel-art office
 
