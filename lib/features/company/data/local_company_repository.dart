@@ -42,13 +42,11 @@ class LocalCompanyRepository {
   }
 
   Future<List<Company>> getAll() async {
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database.customSelect('''
       SELECT id, name, created_at, updated_at
       FROM companies
       ORDER BY created_at ASC
-      ''',
-    ).get();
+      ''').get();
 
     return rows.map(_mapRow).toList(growable: false);
   }
