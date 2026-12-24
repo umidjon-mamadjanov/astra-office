@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/database/astra_database.dart';
 import '../core/design_system/app_breakpoints.dart';
+import '../features/agents/data/local_agent_repository.dart';
 import '../features/agents/presentation/agents_page.dart';
+import '../features/company/data/local_company_repository.dart';
 import '../features/office/presentation/office_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/tasks/presentation/tasks_page.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, required this.database});
+
+  final AstraDatabase database;
 
   static const _destinations = <_AppDestination>[
     _AppDestination(
@@ -32,19 +37,22 @@ class AppShell extends StatefulWidget {
     ),
   ];
 
-  static const _pages = <Widget>[
-    OfficePage(),
-    TasksPage(),
-    AgentsPage(),
-    SettingsPage(),
-  ];
-
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+
+  late final LocalCompanyRepository _companies;
+  late final LocalAgentRepository _agents;
+
+  @override
+  void initState() {
+    super.initState();
+    _companies = LocalCompanyRepository(widget.database);
+    _agents = LocalAgentRepository(widget.database);
+  }
 
   void _selectDestination(int index) {
     setState(() => _selectedIndex = index);
@@ -58,10 +66,17 @@ class _AppShellState extends State<AppShell> {
         final compact = AppBreakpoints.isCompact(width);
         final expanded = AppBreakpoints.isExpanded(width);
 
+        final pages = <Widget>[
+          OfficePage(companies: _companies),
+          const TasksPage(),
+          AgentsPage(companies: _companies, agents: _agents),
+          const SettingsPage(),
+        ];
+
         return Scaffold(
           appBar: AppBar(
             title: Text(
-              AppShell._destinations[_selectedIndex].label == 'Office'
+              _selectedIndex == 0
                   ? 'Astra Office'
                   : AppShell._destinations[_selectedIndex].label,
             ),
@@ -87,10 +102,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (!compact) const VerticalDivider(width: 1),
               Expanded(
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  children: AppShell._pages,
-                ),
+                child: IndexedStack(index: _selectedIndex, children: pages),
               ),
             ],
           ),
