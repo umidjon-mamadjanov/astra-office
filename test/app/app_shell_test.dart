@@ -98,14 +98,12 @@ void main() {
   testWidgets('creates a project and a task', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    final company = await LocalCompanyRepository(database).create(
-      name: 'Astra Labs',
-    );
-    await LocalAgentRepository(database).create(
-      companyId: company.id,
-      name: 'Planner',
-      role: 'Planning',
-    );
+    final company = await LocalCompanyRepository(
+      database,
+    ).create(name: 'Astra Labs');
+    await LocalAgentRepository(
+      database,
+    ).create(companyId: company.id, name: 'Planner', role: 'Planning');
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
