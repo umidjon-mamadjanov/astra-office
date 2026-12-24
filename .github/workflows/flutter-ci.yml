@@ -32,6 +32,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Preview formatter changes
+        run: |
+          dart format lib/features/agents/presentation/agents_page.dart
+          git diff -- lib/features/agents/presentation/agents_page.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
