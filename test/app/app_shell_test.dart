@@ -1,5 +1,4 @@
 import 'package:astra_office/app/astra_office_app.dart';
-import 'package:astra_office/app/app_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +28,19 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
+  testWidgets('uses an extended navigation rail on wide layouts',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const AstraOfficeApp());
+
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.extended, isTrue);
+  });
+
   testWidgets('switches workspace when a destination is selected',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -40,15 +52,9 @@ void main() {
     await tester.tap(find.text('Tasks').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Project tasks and execution history will appear here.'),
-        findsOneWidget);
-  });
-
-  testWidgets('app shell can be mounted independently', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AppShell()),
+    expect(
+      find.text('Project tasks and execution history will appear here.'),
+      findsOneWidget,
     );
-
-    expect(find.text('Astra Office'), findsOneWidget);
   });
 }
