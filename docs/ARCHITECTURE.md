@@ -1,214 +1,280 @@
-# Astra Office — Cross-Platform Architecture
+# Astra Office — Cross-Platform Multi-Agent Architecture
 
-- **Status:** Initial architecture baseline
-- **Pattern:** Modular monolith, local-first, ports-and-adapters
-- **Application:** One Flutter/Dart codebase
+- **Status:** Architecture baseline
+- **Pattern:** Local-first modular monolith, ports-and-adapters
+- **Application:** One shared Flutter/Dart codebase
 - **Targets:** Android, iOS, Windows, Linux, macOS
-- **AI inference:** User-configured cloud providers
+- **AI:** User-managed cloud provider connections (BYOK)
+- **Execution:** Multi-agent orchestration with bounded concurrency
 
-## 1. Architecture decisions
+## 1. Core decisions
 
-Astra Office will be one product with one shared application codebase, not five independently developed apps.
+Astra Office is one Flutter product, not five separately maintained applications. Shared Dart code owns domain rules, agent configuration, orchestration, provider contracts, persistence abstractions, and most presentation logic.
 
-Shared Dart modules contain domain rules, task orchestration, agent configuration, provider contracts, persistence abstractions, and most presentation logic. Platform-specific code is isolated behind capability interfaces and small adapters.
+The MVP has no mandatory Astra-hosted backend. Users connect their own AI provider accounts and pay providers directly under their own terms.
 
-The architecture follows these rules:
-
-1. **One product, shared core:** no duplicated business logic per operating system.
-2. **Local-first:** company data and workflow state live on the user's device by default.
-3. **No mandatory Astra server:** the MVP can operate without infrastructure owned by Astra.
-4. **Platform ports:** file access, secure storage, notifications, lifecycle, and packaging are accessed through platform-aware interfaces.
-5. **Provider abstraction:** business logic depends on an AI provider contract, not a vendor SDK.
-6. **Responsive presentation:** layouts adapt to phone, tablet, and desktop form factors.
-7. **Inspectable execution:** every task transition and agent handoff produces a traceable event.
-8. **Least privilege and human control:** agents receive bounded capabilities; consequential external actions require approval.
+Principles:
+1. Shared business logic across all target platforms.
+2. Platform capabilities isolated behind adapters.
+3. User-managed provider connections and model profiles.
+4. Multi-agent coordination is a core runtime capability.
+5. Local persistence is the source of truth.
+6. Explicit permissions, budgets, and human approval.
+7. Execution is inspectable and recoverable.
 
 ## 2. System context
 
 ```mermaid
 flowchart TB
-  subgraph APP["Astra Office — one Flutter application"]
+  subgraph APP["Astra Office — shared Flutter application"]
     UI["Responsive Flutter UI"]
-    DOMAIN["Shared Dart domain and use cases"]
-    ORCH["Agent orchestration"]
+    USE["Application use cases"]
+    DOMAIN["Shared Dart domain"]
+    ORCH["Multi-agent orchestrator"]
+    REG["Provider registry"]
+    PORTS["Platform capability ports"]
     REPOS["Repository interfaces"]
-    ADAPTERS["Platform capability adapters"]
-    PROVIDERS["AI provider adapters"]
-    UI --> DOMAIN
-    DOMAIN --> ORCH
-    DOMAIN --> REPOS
-    DOMAIN --> ADAPTERS
-    ORCH --> PROVIDERS
+    UI --> USE
+    USE --> DOMAIN
+    USE --> ORCH
+    ORCH --> DOMAIN
+    ORCH --> REG
+    USE --> REPOS
+    USE --> PORTS
   end
-
-  REPOS --> DB[("Local SQLite database")]
-  ADAPTERS --> OS["Android / iOS / Windows / Linux / macOS APIs"]
-  PROVIDERS --> CLOUD["User-selected cloud AI APIs"]
+  REG --> ADAPTERS["Provider adapters"]
+  ADAPTERS --> API1["User AI API A"]
+  ADAPTERS --> API2["User AI API B"]
+  ADAPTERS --> API3["Custom OpenAI-compatible endpoint"]
+  REPOS --> DB[("Local SQLite / Drift")]
+  PORTS --> OS["Android / iOS / Windows / Linux / macOS APIs"]
 ```
 
-## 3. Layer responsibilities
+## 3. Layer boundaries
 
 ### Presentation
 
-Flutter screens, navigation, responsive layouts, office rendering, agent profiles, task boards, settings, and accessibility semantics. Presentation code must not call provider APIs or SQL directly.
-
-Use adaptive navigation:
-- Compact phone: bottom navigation, single-pane flows, touch-sized controls.
-- Medium tablet: navigation rail and optional master-detail layout.
-- Expanded desktop: sidebar, multi-pane workspaces, keyboard shortcuts, pointer interactions, and resizable panels where justified.
-
-The virtual office must have a usable non-canvas alternative: a semantic agent list and task view. This preserves accessibility and usability on small screens and devices where detailed scene interaction is inconvenient.
+Flutter screens, adaptive navigation, pixel-art office, agent profiles, task boards, provider settings, approvals, and accessible list alternatives. UI code never calls provider SDKs or SQL directly.
 
 ### Application
 
-Use cases such as CreateCompany, CreateAgent, SubmitGoal, ApproveAction, RunTask, CancelExecution, and ExportCompanyData. This layer coordinates repositories and domain services.
+Use cases: CreateCompany, AddProviderConnection, TestProviderConnection, CreateAgent, CreateTeam, SubmitGoal, ApproveAction, RunTask, CancelRun, ExportCompanyData. Coordinates domain services and repositories.
 
 ### Domain
 
-Framework-independent Dart entities, value objects, state machines, policies, and interfaces. Domain logic must be testable without Flutter widgets, network access, or a database.
+Framework-independent Dart entities, value objects, policies, state machines, events, and interfaces. It must be testable without Flutter widgets, network access, or a database.
+
+### Orchestration
+
+The coordinator/planner, task graph, assignment policy, execution scheduler, context builder, agent messaging, result aggregation, approval gates, budget enforcement, cancellation, and recovery.
 
 ### Infrastructure
 
-SQLite/Drift repositories, secure-storage adapter, HTTP clients, provider adapters, file export, and platform-specific integrations.
+SQLite/Drift repositories, secure-storage adapter, provider adapters, HTTP/streaming clients, export/import, and platform-specific integrations.
 
-### Office rendering
+### Office renderer
 
-The office scene reads application state and renders sprites, rooms, furniture, and status indicators. It does not own agent execution logic. Start with Flutter CustomPainter and sprite sheets; introduce Flame only if scene complexity justifies it.
+Reads persisted and live application state. Renders rooms, workstations, sprites, and status indicators. It does not own task execution. Start with CustomPainter and sprite sheets; adopt Flame only if complexity justifies it.
 
-## 4. Platform capability ports
+## 4. Cross-platform capability ports
 
-Shared code must not directly assume that a platform provides a particular capability. Define interfaces such as:
+Shared code must not assume every operating system exposes identical features. Define narrow interfaces such as:
 
-- `SecureSecretStore`: store, retrieve, and delete user credentials.
+- `SecureSecretStore`: store, retrieve, delete credentials.
 - `FileAccess`: open/save user-selected files and export backups.
-- `NotificationService`: deliver local notifications where supported and permitted.
+- `NotificationService`: local notifications where supported and permitted.
 - `AppLifecycleService`: observe foreground/background transitions.
-- `WindowService`: desktop window sizing and behavior where supported.
-- `ShareService`: invoke native share sheets or desktop equivalents when available.
+- `WindowService`: desktop window sizing and behavior.
+- `ShareService`: native share sheet or desktop equivalent.
 
-Each adapter must report capability availability. If a capability is unavailable, the UI must explain the limitation and provide a safe fallback. Do not silently pretend that a platform operation succeeded.
+Each adapter reports capability availability. If unavailable, provide a clear fallback. Use maintained Flutter plugins when possible; isolate native Kotlin, Swift, C++, or Linux integration behind adapter packages only when necessary.
 
-Use Flutter platform plugins where maintained and compatible. Use conditional imports or platform interface packages only when a plugin cannot provide the required behavior. Keep native Kotlin/Swift/C++/Linux code limited to platform-specific integration.
+## 5. Adaptive UI strategy
 
-## 5. Target platform strategy
+- **Compact:** bottom navigation, one primary pane, touch-first controls, simplified office overview.
+- **Medium:** navigation rail, optional master-detail view, touch and pointer support.
+- **Expanded:** sidebar, multi-pane workspaces, keyboard shortcuts, pointer interactions, resizable panels where useful.
 
-| Platform | Main interaction | Platform-specific concerns |
-|---|---|---|
-| Android | Touch-first, compact/medium layouts | App lifecycle, Android permissions, secure storage, APK/AAB signing |
-| iOS | Touch-first, compact/medium layouts | App lifecycle, Keychain, sandbox, signing and App Store requirements |
-| Windows | Pointer/keyboard, expanded layout | Window behavior, file dialogs, secure credential storage, installer/signing |
-| Linux | Pointer/keyboard, expanded layout | Distribution packaging, file dialogs, desktop secret service availability |
-| macOS | Pointer/keyboard, expanded layout | Keychain, sandbox/notarization and signing |
+The pixel-art office is not the only way to access functionality. An accessible agent list, task board, and activity timeline expose the same essential state. Test compact, medium, and expanded breakpoints.
 
-Builds and releases are validated independently for every target. A shared codebase does not imply identical background behavior, filesystem access, signing, or packaging.
+## 6. Multi-agent runtime
 
-## 6. High-level application components
+### Runtime components
 
-- **Company module:** company profile, departments, settings.
-- **Agent module:** agent identity, instructions, model selection, capabilities.
-- **Project module:** project goals and lifecycle.
-- **Task module:** tasks, dependencies, priorities, review.
-- **Orchestration module:** planning, assignment, execution, retries, cancellation.
-- **Provider module:** common cloud AI contract and vendor adapters.
-- **Memory module:** user-visible agent and company memory.
-- **Office module:** rooms, sprites, layout, animation and state visualization.
-- **Persistence module:** repositories, migrations, backup and restore.
-- **Platform module:** secure storage, files, notifications, lifecycle and window capabilities.
+- **Coordinator:** owns the overall run, delegates work, tracks completion, and composes the final report.
+- **Planner:** proposes a structured plan and dependency graph.
+- **Agent registry:** resolves configured agents, roles, skills, availability, and model profiles.
+- **Scheduler:** selects ready tasks and enforces concurrency and budget limits.
+- **Context builder:** assembles only the relevant company, project, task, and memory context.
+- **Agent executor:** invokes the selected model through the provider registry.
+- **Message bus:** persists structured handoffs and agent messages.
+- **Tool gateway:** validates tool requests and checks permissions.
+- **Approval manager:** pauses consequential operations for user approval.
+- **Run monitor:** records status, usage, errors, cancellation, and recovery events.
+- **Result aggregator/reviewer:** validates outputs and produces the final result.
 
-## 7. Agent execution lifecycle
+### Collaboration flow
+
+```mermaid
+flowchart TD
+  USER["User goal"] --> COORD["Coordinator"]
+  COORD --> PLAN["Planner creates task graph"]
+  PLAN --> REVIEW["User reviews plan"]
+  REVIEW --> SCHED["Scheduler"]
+  SCHED --> A1["Research agent"]
+  SCHED --> A2["Design agent"]
+  SCHED --> A3["Developer agent"]
+  A1 --> MSG["Persisted handoffs and shared task outputs"]
+  A2 --> MSG
+  A3 --> MSG
+  MSG --> QA["Reviewer / QA agent"]
+  QA --> AGG["Coordinator aggregates result"]
+  AGG --> USEROUT["Final report for user"]
+```
+
+### Task graph and scheduling
+
+Represent a run as a directed acyclic graph (DAG). A task becomes eligible only when all dependencies are complete. Detect cycles and reject invalid plans. Independent ready tasks may execute concurrently up to a user-configurable maximum. The initial release must use conservative defaults and a hard upper bound.
+
+A scheduler, not an LLM, controls assignment, dependencies, concurrency, retries, and run state. A model may suggest a plan or agent, but the application validates it before execution.
+
+### Agent communication
+
+Agent messages are structured and persisted with sender, recipient, run, task, type, payload, and timestamp. Handoffs reference task outputs rather than copying unlimited conversation history. Agents do not share all private memory by default.
+
+### Execution lifecycle
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Draft
-  Draft --> Pending: user submits
-  Pending --> Assigned: planner assigns
+  [*] --> Planned
+  Planned --> Ready: dependencies satisfied
+  Ready --> Assigned: scheduler assigns
   Assigned --> Running: executor starts
-  Running --> NeedsReview: approval required
-  NeedsReview --> Running: user approves
-  NeedsReview --> Cancelled: user rejects
-  Running --> Completed: successful output
-  Running --> Failed: unrecoverable error
-  Failed --> Pending: user retries
-  Pending --> Cancelled: user cancels
+  Running --> WaitingApproval: protected action requested
+  WaitingApproval --> Running: user approves
+  WaitingApproval --> Cancelled: user rejects
+  Running --> Completed: output validated
+  Running --> Failed: terminal error
+  Failed --> Ready: bounded retry
   Completed --> [*]
   Cancelled --> [*]
 ```
 
-Every transition must be validated and persisted. UI status is derived from persisted execution state rather than independent animation timers.
+Persist transitions and events. UI animation derives from runtime state; it never invents progress.
 
-## 8. Orchestration model
+## 7. Provider registry and BYOK design
 
-The initial orchestrator uses a bounded sequential workflow:
+### Separation of concepts
 
-1. Validate the user's request and company context.
-2. Ask the planner for a structured task plan.
-3. Validate the plan against schema and configured limits.
-4. Present the plan for user review.
-5. Assign the next eligible task to an agent.
-6. Build a minimal context for that agent.
-7. Call the selected provider through an adapter.
-8. Validate the response and any requested tool operation.
-9. Pause for approval when required.
-10. Persist output, usage metadata, and events.
-11. Continue with the next dependency-ready task.
-12. Produce a final summary.
+- **Provider adapter:** implementation of a specific API protocol.
+- **Provider connection:** user's endpoint and credential configuration for that adapter.
+- **Model profile:** a model identifier plus supported parameters and capabilities.
+- **Agent assignment:** which model profile an agent uses.
 
-Parallel execution is deferred until cancellation, concurrency limits, idempotency, and recovery behavior are tested.
+One provider connection can expose multiple model profiles. Multiple connections can point to different providers or accounts. Agents can use different models within the same run.
 
-## 9. Provider interface
+### Adapter contract
 
-The domain/application layer depends on a small contract, conceptually:
+Conceptual Dart contract:
 
 ```dart
-abstract interface class AiProvider {
-  String get providerId;
-  Future<AiResponse> generate(AiRequest request);
-  Stream<AiStreamEvent> stream(AiRequest request);
-  Future<ModelCatalog> getModels();
+abstract interface class AiProviderAdapter {
+  String get adapterId;
+  ProviderCapabilities get capabilities;
+
+  Future<ConnectionTestResult> testConnection(
+    ProviderConnectionConfig config,
+    SecretReader secrets,
+  );
+
+  Future<ModelCatalog> listModels(
+    ProviderConnectionConfig config,
+    SecretReader secrets,
+  );
+
+  Future<AiResponse> generate(
+    ProviderConnectionConfig config,
+    ModelProfile model,
+    AiRequest request,
+    SecretReader secrets,
+  );
+
+  Stream<AiStreamEvent> stream(
+    ProviderConnectionConfig config,
+    ModelProfile model,
+    AiRequest request,
+    SecretReader secrets,
+  );
 }
 ```
 
-This is an architectural sketch, not an implemented API. Provider-specific request formats, streaming protocols, errors, and usage fields belong inside adapters.
+This is an architectural contract sketch, not implemented code. A real interface must define cancellation, timeout, normalized errors, usage metadata, tool calling, structured output, and streaming semantics.
 
-Provider adapters must validate model identifiers and parameters, apply timeouts and bounded retries, normalize errors, avoid logging credentials or sensitive prompts, support cancellation where possible, and report usage only when returned by the provider.
+### Initial compatibility strategy
 
-## 10. Persistence and secrets
+Implement a generic OpenAI-compatible adapter first. It accepts a user-configured HTTPS base URL, API key, and model ID. Support only the protocol features verified by contract tests. Provider-specific APIs with incompatible authentication or payload formats need dedicated adapters.
 
-SQLite is the source of truth for local company and execution data. Drift provides typed queries and schema migrations. Repository interfaces belong outside the database implementation.
+Do not expose a misleading "any API" option. The UI must show which adapter/protocol is selected and its limitations.
 
-Secrets are stored separately using operating-system secure storage where available. A database record may contain a key reference, never the credential value.
+### Credential lifecycle
 
-Secure storage protects credentials at rest but does not make a secret embedded in a distributed client impossible to extract from a compromised or instrumented device. Do not embed a shared Astra provider key. Clearly disclose that BYOK requests send relevant prompt/context data to the selected cloud provider. A future hosted proxy would require a separate security and cost design.
+1. User enters credentials in the provider settings UI.
+2. Input is validated and tested without logging the secret.
+3. Secret is stored through the platform secure-storage adapter.
+4. Database stores only a secret reference.
+5. Requests retrieve the secret at call time and attach it in the adapter.
+6. Removing a connection deletes its stored secret and handles dependent model/agent references safely.
 
-## 11. Security boundaries
+Secure storage protects credentials at rest but cannot make client-side secrets impossible to extract from a compromised device. Never embed a shared Astra key. Remote endpoints must use HTTPS with normal TLS validation; no silent insecure fallback.
 
-- All model-generated tool requests are untrusted.
-- Tool adapters validate schema, user permissions, path scope, and operation type.
-- External or destructive operations require user approval.
-- No arbitrary shell execution in the MVP.
-- File access is scoped to user-selected locations.
-- Logs redact credentials and avoid unnecessary personal data.
-- App permissions are requested only when a feature needs them.
+### Provider failures
 
-## 12. Lifecycle, networking, and background work
+Normalize authentication errors, rate limits, quota exhaustion, unsupported models, malformed responses, timeouts, and network errors. Retries must be bounded and must not repeat non-idempotent tool actions blindly.
 
-Mobile operating systems may suspend or terminate background applications. Do not promise continuous autonomous agent execution on mobile. Persist execution state and resume safely when the app returns to the foreground. Use background task APIs only for platform-permitted, bounded work.
+## 8. Data and persistence
 
-Desktop platforms can support longer-running local sessions, but shutdown, sleep, network loss, and process termination must still be handled. Network calls need timeouts, cancellation, and recoverable task states.
+SQLite/Drift is the local source of truth. Repository interfaces are independent of Drift implementations. Use migrations and transactions for state transitions.
 
-## 13. Testing strategy
+Core entities:
+- Company, Department, Project
+- ProviderConnection, ModelProfile
+- Agent, AgentTeam, TeamMember
+- Task, TaskDependency
+- AgentMessage, AgentMemory
+- ExecutionRun, AgentExecution, ExecutionEvent
+- Approval, UsageRecord
 
-- Domain and orchestration unit tests run without a device.
-- Repository tests use temporary databases and migration checks.
-- Widget tests cover compact, medium, and expanded layouts.
-- Adapter contract tests validate platform capability behavior.
-- Integration tests run on representative Android, iOS, Windows, Linux, and macOS environments as CI capacity permits.
-- Release candidates receive manual tests on actual target devices.
+Secrets are never stored in ordinary tables or exports. Backups must clearly exclude credentials and explain how users reconnect provider accounts after restore.
 
-## 14. Failure and recovery
+## 9. Lifecycle and background execution
 
-Persist execution status before and after external calls. Treat network timeouts as potentially ambiguous outcomes: do not blindly repeat non-idempotent operations. Use execution IDs and idempotency keys where supported. Allow users to inspect, retry, or cancel recoverable tasks.
+Mobile operating systems may suspend or terminate apps. Persist run state and resume safely when the app returns to foreground. Do not promise continuous autonomous agent work while a mobile app is suspended. Use permitted background APIs only for bounded work.
 
-## 15. Architecture decision records
+Desktop can support longer active sessions but must still handle sleep, shutdown, process termination, network loss, and ambiguous provider timeouts.
 
-Significant decisions are recorded in `docs/architecture/decisions/` using numbered ADR files. Each ADR includes context, decision, alternatives, consequences, and status.
+## 10. Safety, permissions, and budgets
+
+- Model output and tool arguments are untrusted.
+- Orchestrator enforces policies; prompts are not security boundaries.
+- No arbitrary shell execution in MVP.
+- File tools are scoped to user-selected locations.
+- External, destructive, or irreversible actions require approval.
+- Bound maximum steps, tokens, spend estimate, concurrency, context size, and retries.
+- Detect task cycles and invalid dependency graphs.
+- Persist audit events while minimizing sensitive content.
+- Never log credentials.
+
+## 11. Testing strategy
+
+- Domain and task-graph unit tests.
+- Scheduler tests for dependency ordering, concurrency limits, cancellation, and retries.
+- Provider adapter contract tests using mock servers and synthetic credentials.
+- Secure-storage adapter tests on each supported OS.
+- Repository and migration tests.
+- Widget tests at compact, medium, and expanded breakpoints.
+- Integration and smoke tests on Android, iOS, Windows, Linux, and macOS as CI capacity permits.
+- Manual release validation on real devices and desktop systems.
+
+## 12. Architecture decision records
+
+Record significant decisions in `docs/architecture/decisions/` with context, decision, alternatives, consequences, and status.
