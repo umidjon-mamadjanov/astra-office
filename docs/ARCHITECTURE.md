@@ -16,7 +16,7 @@ The MVP has no mandatory Astra-hosted backend. Users connect their own AI provid
 Principles:
 1. Shared business logic across all target platforms.
 2. Platform capabilities isolated behind adapters.
-3. User-managed provider connections and model profiles.
+3. One shared default provider connection and model, with optional advanced overrides.
 4. Multi-agent coordination is a core runtime capability.
 5. Local persistence is the source of truth.
 6. Explicit permissions, budgets, and human approval.
@@ -171,7 +171,7 @@ Persist transitions and events. UI animation derives from runtime state; it neve
 - **Model profile:** a model identifier plus supported parameters and capabilities.
 - **Agent assignment:** which model profile an agent uses.
 
-One provider connection can expose multiple model profiles. Multiple connections can point to different providers or accounts. Agents can use different models within the same run.
+One shared provider connection and default model are sufficient for the entire company. Every agent inherits the company-level default unless the user explicitly configures an override. If the adapter can reliably discover multiple accessible models and their capabilities, the model resolver may choose a suitable model for a task. If discovery is unavailable or only one model is configured, all agents use the shared default model. Multiple provider connections and per-agent overrides are optional advanced configurations, not prerequisites.
 
 ### Adapter contract
 
