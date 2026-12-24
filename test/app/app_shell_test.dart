@@ -162,6 +162,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Researcher'), findsOneWidget);
-    expect(find.text('Research'), findsOneWidget);
+    expect(find.textContaining('Research · No model assigned'), findsOneWidget);
   });
 }
