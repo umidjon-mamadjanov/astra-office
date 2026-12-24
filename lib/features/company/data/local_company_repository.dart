@@ -71,7 +71,16 @@ class LocalCompanyRepository {
       'DELETE FROM companies WHERE id = ?',
       variables: [Variable.withString(id)],
     );
-    _database.notifyUpdates({const TableUpdate('companies')});
+    _database.notifyUpdates({
+      const TableUpdate('companies'),
+      const TableUpdate('agents'),
+      const TableUpdate('projects'),
+      const TableUpdate('tasks'),
+      const TableUpdate('task_dependencies'),
+      const TableUpdate('execution_runs'),
+      const TableUpdate('agent_messages'),
+      const TableUpdate('approvals'),
+    });
   }
 
   Company _mapRow(QueryRow row) {
