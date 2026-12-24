@@ -58,11 +58,7 @@ void main() {
 
     final company = await companies.create(name: 'Astra Labs');
     await expectLater(
-      agents.create(
-        companyId: company.id,
-        name: '  ',
-        role: 'Developer',
-      ),
+      agents.create(companyId: company.id, name: '  ', role: 'Developer'),
       throwsArgumentError,
     );
   });
