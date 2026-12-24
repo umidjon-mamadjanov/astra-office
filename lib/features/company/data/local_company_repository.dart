@@ -19,7 +19,7 @@ class LocalCompanyRepository {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
 
-    await _database.customUpdate(
+    await _database.customInsert(
       '''
       INSERT INTO companies (id, name, created_at, updated_at)
       VALUES (?, ?, ?, ?)
@@ -30,8 +30,8 @@ class LocalCompanyRepository {
         Variable.withInt(now.microsecondsSinceEpoch),
         Variable.withInt(now.microsecondsSinceEpoch),
       ],
-      updates: {TableUpdate.onTableName('companies')},
     );
+    _database.notifyUpdates({const TableUpdate('companies')});
 
     return Company(
       id: id,
@@ -66,15 +66,24 @@ class LocalCompanyRepository {
         .map((rows) => rows.map(_mapRow).toList(growable: false));
   }
 
+  Stream<List<Company>> _watchCompanies() async* {
+    yield await getAll();
+    await for (final _ in _database.tableUpdates(
+      const TableUpdateQuery.onTableName('companies'),
+    )) {
+      yield await getAll();
+    }
+  }
+
   Future<void> delete(String id) async {
     await _database.customUpdate(
       'DELETE FROM companies WHERE id = ?',
       variables: [Variable.withString(id)],
-      updates: {TableUpdate.onTableName('companies')},
     );
+    _database.notifyUpdates({const TableUpdate('companies')});
   }
 
-  Company _mapRow(TypedResult row) {
+  Company _mapRow(QueryRow row) {
     return Company(
       id: row.read<String>('id'),
       name: row.read<String>('name'),
