@@ -19,17 +19,18 @@ class LocalCompanyRepository {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
 
-    await _database.customStatement(
+    await _database.customUpdate(
       '''
       INSERT INTO companies (id, name, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ''',
-      [
-        id,
-        normalizedName,
-        now.microsecondsSinceEpoch,
-        now.microsecondsSinceEpoch,
+      variables: [
+        Variable.withString(id),
+        Variable.withString(normalizedName),
+        Variable.withInt(now.microsecondsSinceEpoch),
+        Variable.withInt(now.microsecondsSinceEpoch),
       ],
+      updates: {TableUpdate.onTableName('companies')},
     );
 
     return Company(
@@ -66,9 +67,10 @@ class LocalCompanyRepository {
   }
 
   Future<void> delete(String id) async {
-    await _database.customStatement(
+    await _database.customUpdate(
       'DELETE FROM companies WHERE id = ?',
-      [id],
+      variables: [Variable.withString(id)],
+      updates: {TableUpdate.onTableName('companies')},
     );
   }
 
