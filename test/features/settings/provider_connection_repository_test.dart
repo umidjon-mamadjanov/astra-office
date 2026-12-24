@@ -34,23 +34,31 @@ void main() {
 
   tearDown(() async => database.close());
 
-  test('stores API key outside SQLite and persists only its reference', () async {
-    final connection = await repository.createOpenAiCompatible(
-      displayName: 'Test provider',
-      baseUrl: 'https://api.example.com/v1/',
-      apiKey: 'synthetic-test-secret',
-      modelDisplayName: 'Test model',
-      modelId: 'test-model',
-    );
-    final rows = await database.customSelect('SELECT * FROM provider_connections').get();
-    final stored = await repository.getAll();
+  test(
+    'stores API key outside SQLite and persists only its reference',
+    () async {
+      final connection = await repository.createOpenAiCompatible(
+        displayName: 'Test provider',
+        baseUrl: 'https://api.example.com/v1/',
+        apiKey: 'synthetic-test-secret',
+        modelDisplayName: 'Test model',
+        modelId: 'test-model',
+      );
+      final rows = await database
+          .customSelect('SELECT * FROM provider_connections')
+          .get();
+      final stored = await repository.getAll();
 
-    expect(secrets.values[connection.secretRef], 'synthetic-test-secret');
-    expect(rows.single.read<String>('secret_ref'), connection.secretRef);
-    expect(rows.single.read<String>('base_url'), 'https://api.example.com/v1');
-    expect(stored.single.modelId, 'test-model');
-    expect(rows.single.data.values, isNot(contains('synthetic-test-secret')));
-  });
+      expect(secrets.values[connection.secretRef], 'synthetic-test-secret');
+      expect(rows.single.read<String>('secret_ref'), connection.secretRef);
+      expect(
+        rows.single.read<String>('base_url'),
+        'https://api.example.com/v1',
+      );
+      expect(stored.single.modelId, 'test-model');
+      expect(rows.single.data.values, isNot(contains('synthetic-test-secret')));
+    },
+  );
 
   test('rejects insecure URLs before storing a secret', () async {
     await expectLater(
@@ -78,7 +86,9 @@ void main() {
 
     expect(secrets.values, isEmpty);
     expect(await repository.getAll(), isEmpty);
-    final models = await database.customSelect('SELECT * FROM model_profiles').get();
+    final models = await database
+        .customSelect('SELECT * FROM model_profiles')
+        .get();
     expect(models, isEmpty);
   });
 }

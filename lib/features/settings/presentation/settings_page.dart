@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/provider_connection_repository.dart';
 import '../domain/provider_connection.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.connections});
+
   final ProviderConnectionRepository connections;
 
   @override
@@ -18,6 +20,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _modelNameController = TextEditingController(text: 'Default model');
   final _modelIdController = TextEditingController();
   final _apiKeyController = TextEditingController();
+
   bool _saving = false;
   String? _message;
   String? _error;
@@ -49,6 +52,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _message = null;
       _error = null;
     });
+
     try {
       await widget.connections.createOpenAiCompatible(
         displayName: _nameController.text,
@@ -60,13 +64,21 @@ class _SettingsPageState extends State<SettingsPage> {
       _apiKeyController.clear();
       _modelIdController.clear();
       await _refreshConnections();
-      if (mounted) setState(() => _message = 'Provider connection saved securely.');
+      if (mounted) {
+        setState(() => _message = 'Provider connection saved securely.');
+      }
     } on ArgumentError catch (error) {
-      if (mounted) setState(() => _error = error.message.toString());
+      if (mounted) {
+        setState(() => _error = error.message.toString());
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not save the provider connection.');
+      if (mounted) {
+        setState(() => _error = 'Could not save the provider connection.');
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -74,9 +86,13 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       await widget.connections.delete(connection.id);
       await _refreshConnections();
-      if (mounted) setState(() => _message = 'Provider connection removed.');
+      if (mounted) {
+        setState(() => _message = 'Provider connection removed.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not remove the provider connection.');
+      if (mounted) {
+        setState(() => _error = 'Could not remove the provider connection.');
+      }
     }
   }
 
@@ -127,7 +143,8 @@ class _SettingsPageState extends State<SettingsPage> {
           enableSuggestions: false,
           decoration: const InputDecoration(
             labelText: 'API key',
-            helperText: 'Stored locally using the operating system secure store.',
+            helperText:
+                'Stored locally using the operating system secure store.',
           ),
         ),
         const SizedBox(height: 16),
@@ -144,22 +161,37 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         if (_message != null) ...[
           const SizedBox(height: 12),
-          Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+          Text(
+            _message!,
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
         ],
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ],
         const SizedBox(height: 28),
-        Text('Saved connections', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          'Saved connections',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 8),
         FutureBuilder<List<ProviderConnection>>(
           future: _connectionsFuture,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return const Text('Could not load provider connections.');
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) {
+              return const Text('Could not load provider connections.');
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final connections = snapshot.data!;
-            if (connections.isEmpty) return const Text('No provider connections configured.');
+            if (connections.isEmpty) {
+              return const Text('No provider connections configured.');
+            }
             return Column(
               children: [
                 for (final connection in connections)

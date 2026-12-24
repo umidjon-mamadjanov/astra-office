@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../core/database/astra_database.dart';
 import '../../../core/security/secret_store.dart';
 import '../domain/provider_connection.dart';
 
 class ProviderConnectionRepository {
   ProviderConnectionRepository(this._database, this._secretStore);
+
   final AstraDatabase _database;
   final SecretStore _secretStore;
   static const _uuid = Uuid();
@@ -20,12 +22,11 @@ class ProviderConnectionRepository {
   }) async {
     final name = displayName.trim();
     final normalizedBaseUrl = baseUrl.trim();
-    final secret = apiKey.trim();
     final normalizedModelName = modelDisplayName.trim();
     final normalizedModelId = modelId.trim();
 
     if (name.isEmpty) throw ArgumentError.value(displayName, 'displayName');
-    if (secret.isEmpty) throw ArgumentError.value(apiKey, 'apiKey');
+    if (apiKey.trim().isEmpty) throw ArgumentError.value(apiKey, 'apiKey');
     if (normalizedModelName.isEmpty || normalizedModelId.isEmpty) {
       throw ArgumentError('Model name and model ID are required.');
     }
@@ -50,7 +51,7 @@ class ProviderConnectionRepository {
     final secretRef = 'astra.provider.$id.api_key';
     final canonicalBaseUrl = uri.toString().replaceFirst(RegExp(r'/$'), '');
 
-    await _secretStore.write(key: secretRef, value: secret);
+    await _secretStore.write(key: secretRef, value: apiKey);
     try {
       await _database.transaction(() async {
         await _database.customInsert(
@@ -95,6 +96,7 @@ class ProviderConnectionRepository {
       const TableUpdate('provider_connections'),
       const TableUpdate('model_profiles'),
     });
+
     return ProviderConnection(
       id: id,
       displayName: name,
@@ -110,8 +112,7 @@ class ProviderConnectionRepository {
   }
 
   Future<List<ProviderConnection>> getAll() async {
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database.customSelect('''
       SELECT pc.id, pc.display_name, pc.adapter_type, pc.base_url,
              pc.secret_ref, pc.enabled, pc.created_at,
              mp.id AS model_profile_id, mp.display_name AS model_display_name,
@@ -119,32 +120,38 @@ class ProviderConnectionRepository {
       FROM provider_connections pc
       LEFT JOIN model_profiles mp ON mp.connection_id = pc.id
       ORDER BY pc.created_at ASC
-      ''',
-    ).get();
+      ''').get();
 
-    return rows.map((row) => ProviderConnection(
-      id: row.read<String>('id'),
-      displayName: row.read<String>('display_name'),
-      adapterType: row.read<String>('adapter_type'),
-      baseUrl: row.read<String>('base_url'),
-      secretRef: row.read<String>('secret_ref'),
-      modelProfileId: row.read<String>('model_profile_id'),
-      modelDisplayName: row.read<String>('model_display_name'),
-      modelId: row.read<String>('model_id'),
-      enabled: row.read<int>('enabled') == 1,
-      createdAt: DateTime.fromMicrosecondsSinceEpoch(
-        row.read<int>('created_at'),
-        isUtc: true,
-      ),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => ProviderConnection(
+            id: row.read<String>('id'),
+            displayName: row.read<String>('display_name'),
+            adapterType: row.read<String>('adapter_type'),
+            baseUrl: row.read<String>('base_url'),
+            secretRef: row.read<String>('secret_ref'),
+            modelProfileId: row.read<String>('model_profile_id'),
+            modelDisplayName: row.read<String>('model_display_name'),
+            modelId: row.read<String>('model_id'),
+            enabled: row.read<int>('enabled') == 1,
+            createdAt: DateTime.fromMicrosecondsSinceEpoch(
+              row.read<int>('created_at'),
+              isUtc: true,
+            ),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> delete(String id) async {
-    final rows = await _database.customSelect(
-      'SELECT secret_ref FROM provider_connections WHERE id = ?',
-      variables: [Variable.withString(id)],
-    ).get();
+    final rows = await _database
+        .customSelect(
+          'SELECT secret_ref FROM provider_connections WHERE id = ?',
+          variables: [Variable.withString(id)],
+        )
+        .get();
     if (rows.isEmpty) return;
+
     final secretRef = rows.single.read<String>('secret_ref');
     await _database.customUpdate(
       'DELETE FROM provider_connections WHERE id = ?',
