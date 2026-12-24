@@ -32,9 +32,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Preview formatter output
-        run: dart format --output=show lib/features/projects/data/local_project_repository.dart lib/features/tasks/data/local_task_repository.dart lib/features/tasks/presentation/tasks_page.dart lib/app/app_shell.dart test/core/database/astra_database_test.dart test/app/app_shell_test.dart
-
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 

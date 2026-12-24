@@ -189,10 +189,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                 onChanged: widget.onCompanyChanged,
                 items: [
                   for (final company in widget.companies)
-                    DropdownMenuItem(
-                      value: company,
-                      child: Text(company.name),
-                    ),
+                    DropdownMenuItem(value: company, child: Text(company.name)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -241,9 +238,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                         );
                       }
                       if (!taskSnapshot.hasData) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
+                        return const Center(child: CircularProgressIndicator());
                       }
 
                       final taskList = taskSnapshot.data!;
@@ -255,8 +250,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
 
                       return ListView.separated(
                         itemCount: taskList.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final task = taskList[index];
                           return Card(
@@ -280,9 +274,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                                       in LocalTaskRepository.statuses)
                                     DropdownMenuItem(
                                       value: status,
-                                      child: Text(
-                                        status.replaceAll('_', ' '),
-                                      ),
+                                      child: Text(status.replaceAll('_', ' ')),
                                     ),
                                 ],
                               ),
@@ -321,10 +313,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   }
 
   void _submit() {
-    Navigator.of(context).pop((
-      _nameController.text,
-      _descriptionController.text,
-    ));
+    Navigator.of(
+      context,
+    ).pop((_nameController.text, _descriptionController.text));
   }
 
   @override
@@ -378,11 +369,9 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   }
 
   void _submit() {
-    Navigator.of(context).pop((
-      _titleController.text,
-      _descriptionController.text,
-      _priority,
-    ));
+    Navigator.of(
+      context,
+    ).pop((_titleController.text, _descriptionController.text, _priority));
   }
 
   @override

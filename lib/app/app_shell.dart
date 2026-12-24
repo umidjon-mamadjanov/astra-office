@@ -74,11 +74,7 @@ class _AppShellState extends State<AppShell> {
 
         final pages = <Widget>[
           OfficePage(companies: _companies),
-          TasksPage(
-            companies: _companies,
-            projects: _projects,
-            tasks: _tasks,
-          ),
+          TasksPage(companies: _companies, projects: _projects, tasks: _tasks),
           AgentsPage(companies: _companies, agents: _agents),
           const SettingsPage(),
         ];
