@@ -439,10 +439,7 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                   value: agent.id,
                   child: SizedBox(
                     width: 160,
-                    child: Text(
-                      agent.name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(agent.name, overflow: TextOverflow.ellipsis),
                   ),
                 ),
             ],
