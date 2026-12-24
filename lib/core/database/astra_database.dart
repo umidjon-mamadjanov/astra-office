@@ -17,8 +17,8 @@ class AstraDatabase extends GeneratedDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (_) async {
-          await customStatement('''
+    onCreate: (_) async {
+      await customStatement('''
             CREATE TABLE companies (
               id TEXT NOT NULL PRIMARY KEY,
               name TEXT NOT NULL CHECK (length(trim(name)) > 0),
@@ -27,7 +27,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE provider_connections (
               id TEXT NOT NULL PRIMARY KEY,
               display_name TEXT NOT NULL,
@@ -41,7 +41,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE model_profiles (
               id TEXT NOT NULL PRIMARY KEY,
               connection_id TEXT NOT NULL,
@@ -56,7 +56,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE agents (
               id TEXT NOT NULL PRIMARY KEY,
               company_id TEXT NOT NULL,
@@ -81,7 +81,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE projects (
               id TEXT NOT NULL PRIMARY KEY,
               company_id TEXT NOT NULL,
@@ -96,7 +96,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE tasks (
               id TEXT NOT NULL PRIMARY KEY,
               project_id TEXT NOT NULL,
@@ -119,7 +119,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE task_dependencies (
               task_id TEXT NOT NULL,
               depends_on_task_id TEXT NOT NULL,
@@ -131,7 +131,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE execution_runs (
               id TEXT NOT NULL PRIMARY KEY,
               company_id TEXT NOT NULL,
@@ -149,7 +149,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE agent_messages (
               id TEXT NOT NULL PRIMARY KEY,
               run_id TEXT NOT NULL,
@@ -169,7 +169,7 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE approvals (
               id TEXT NOT NULL PRIMARY KEY,
               run_id TEXT NOT NULL,
@@ -186,24 +186,24 @@ class AstraDatabase extends GeneratedDatabase {
             )
           ''');
 
-          await customStatement(
-            'CREATE INDEX idx_agents_company ON agents(company_id)',
-          );
-          await customStatement(
-            'CREATE INDEX idx_projects_company ON projects(company_id)',
-          );
-          await customStatement(
-            'CREATE INDEX idx_tasks_project_status ON tasks(project_id, status)',
-          );
-          await customStatement(
-            'CREATE INDEX idx_messages_run_created ON agent_messages(run_id, created_at)',
-          );
-          await customStatement(
-            'CREATE INDEX idx_approvals_run_status ON approvals(run_id, status)',
-          );
-        },
-        beforeOpen: (_) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
+      await customStatement(
+        'CREATE INDEX idx_agents_company ON agents(company_id)',
       );
+      await customStatement(
+        'CREATE INDEX idx_projects_company ON projects(company_id)',
+      );
+      await customStatement(
+        'CREATE INDEX idx_tasks_project_status ON tasks(project_id, status)',
+      );
+      await customStatement(
+        'CREATE INDEX idx_messages_run_created ON agent_messages(run_id, created_at)',
+      );
+      await customStatement(
+        'CREATE INDEX idx_approvals_run_status ON approvals(run_id, status)',
+      );
+    },
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 }
