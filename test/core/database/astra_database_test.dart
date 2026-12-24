@@ -3,6 +3,7 @@ import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
 import 'package:astra_office/features/projects/data/local_project_repository.dart';
 import 'package:astra_office/features/tasks/data/local_task_repository.dart';
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +44,101 @@ void main() {
     expect(storedAgents.single.id, agent.id);
     expect(storedAgents.single.instructions, 'Verify sources');
     expect(storedAgents.single.status, 'idle');
+  });
+
+
+  test('assigns an enabled model profile to an agent', () async {
+    final company = await companies.create(name: 'Astra Labs');
+    final now = DateTime.now().microsecondsSinceEpoch;
+
+    await database.customInsert(
+      '''
+      INSERT INTO provider_connections (
+        id, display_name, adapter_type, base_url, secret_ref,
+        enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+      ''',
+      variables: [
+        Variable.withString('connection-a'),
+        Variable.withString('Provider A'),
+        Variable.withString('openai_compatible'),
+        Variable.withString('https://provider-a.example/v1'),
+        Variable.withString('secret-a'),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+    await database.customInsert(
+      '''
+      INSERT INTO provider_connections (
+        id, display_name, adapter_type, base_url, secret_ref,
+        enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+      ''',
+      variables: [
+        Variable.withString('connection-b'),
+        Variable.withString('Provider B'),
+        Variable.withString('openai_compatible'),
+        Variable.withString('https://provider-b.example/v1'),
+        Variable.withString('secret-b'),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+    await database.customInsert(
+      '''
+      INSERT INTO model_profiles (
+        id, connection_id, display_name, model_id,
+        capabilities_json, enabled, created_at
+      ) VALUES (?, ?, ?, ?, '[]', 1, ?)
+      ''',
+      variables: [
+        Variable.withString('model-a'),
+        Variable.withString('connection-a'),
+        Variable.withString('Model A'),
+        Variable.withString('model-a-id'),
+        Variable.withInt(now),
+      ],
+    );
+    await database.customInsert(
+      '''
+      INSERT INTO model_profiles (
+        id, connection_id, display_name, model_id,
+        capabilities_json, enabled, created_at
+      ) VALUES (?, ?, ?, ?, '[]', 1, ?)
+      ''',
+      variables: [
+        Variable.withString('model-b'),
+        Variable.withString('connection-b'),
+        Variable.withString('Model B'),
+        Variable.withString('model-b-id'),
+        Variable.withInt(now),
+      ],
+    );
+
+    final agent = await agents.create(
+      companyId: company.id,
+      name: 'Researcher',
+      role: 'Research',
+      connectionId: 'connection-a',
+      modelProfileId: 'model-a',
+    );
+    final stored = (await agents.getForCompany(company.id)).single;
+
+    expect(agent.connectionId, 'connection-a');
+    expect(agent.modelProfileId, 'model-a');
+    expect(stored.modelProfileName, 'Model A');
+
+    await expectLater(
+      agents.create(
+        companyId: company.id,
+        name: 'Invalid model agent',
+        role: 'Research',
+        connectionId: 'connection-a',
+        modelProfileId: 'model-b',
+      ),
+      throwsArgumentError,
+    );
   });
 
   test('deleting a company cascades to its agents', () async {
