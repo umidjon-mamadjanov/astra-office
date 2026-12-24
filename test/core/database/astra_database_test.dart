@@ -54,11 +54,11 @@ void main() {
   });
 
   test('rejects blank company and agent names', () async {
-    expect(() => companies.create(name: '   '), throwsArgumentError);
+    await expectLater(companies.create(name: '   '), throwsArgumentError);
 
     final company = await companies.create(name: 'Astra Labs');
-    expect(
-      () => agents.create(
+    await expectLater(
+      agents.create(
         companyId: company.id,
         name: '  ',
         role: 'Developer',
