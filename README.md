@@ -4,7 +4,7 @@
 
 Astra Office is an open-source, cross-platform application for building and managing a customizable virtual company staffed by multiple AI agents. Users create departments, configure agents, connect their own AI APIs, assign projects, and observe collaborative work in a 2D pixel-art office.
 
-> **Project status:** Early planning / foundation. The repository contains product and architecture documentation; application implementation has not started.
+> **Project status:** Foundation stage. The repository now contains product and architecture documentation, a minimal Flutter application shell, a widget smoke test, and GitHub Actions checks. Core product features—including persistence, provider integrations, and the multi-agent runtime—are not implemented yet.
 
 ## Product principles
 
@@ -67,7 +67,9 @@ Web is not part of the initial platform commitment. iOS builds require Apple's t
 
 ## Development status
 
-The first milestone is documentation and project scaffolding. No installable application or working AI agent runtime is available yet.
+The current app is only a minimal Flutter shell with a welcome screen. The repository has a widget smoke test and a GitHub Actions workflow that checks Dart formatting, static analysis, and tests. These checks do not establish that installable builds have been validated on Android, iOS, Windows, Linux, or macOS.
+
+Local persistence, company and agent management, provider connections, secure credential storage, the multi-agent runtime, and the pixel-art office are planned work. No feature-complete or installable release is available yet. See the [roadmap](docs/ROADMAP.md) for implementation milestones.
 
 ## Contributing
 
