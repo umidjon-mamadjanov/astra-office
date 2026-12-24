@@ -19,49 +19,10 @@ class _AgentsPageState extends State<AgentsPage> {
   String? _selectedCompanyId;
 
   Future<void> _createAgent(BuildContext context, String companyId) async {
-    final nameController = TextEditingController();
-    final roleController = TextEditingController();
     final result = await showDialog<(String, String)>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Create AI agent'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Agent name'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: roleController,
-              decoration: const InputDecoration(
-                labelText: 'Role',
-                hintText: 'e.g. Researcher',
-              ),
-              onSubmitted: (_) => Navigator.of(
-                dialogContext,
-              ).pop((nameController.text, roleController.text)),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(
-              dialogContext,
-            ).pop((nameController.text, roleController.text)),
-            child: const Text('Create'),
-          ),
-        ],
-      ),
+      builder: (_) => const _CreateAgentDialog(),
     );
-    nameController.dispose();
-    roleController.dispose();
 
     if (result == null ||
         result.$1.trim().isEmpty ||
@@ -120,6 +81,62 @@ class _AgentsPageState extends State<AgentsPage> {
           onCreate: () => _createAgent(context, company.id),
         );
       },
+    );
+  }
+}
+
+class _CreateAgentDialog extends StatefulWidget {
+  const _CreateAgentDialog();
+
+  @override
+  State<_CreateAgentDialog> createState() => _CreateAgentDialogState();
+}
+
+class _CreateAgentDialogState extends State<_CreateAgentDialog> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _roleController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _roleController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop((_nameController.text, _roleController.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create AI agent'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Agent name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _roleController,
+            decoration: const InputDecoration(
+              labelText: 'Role',
+              hintText: 'e.g. Researcher',
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
+      ],
     );
   }
 }
