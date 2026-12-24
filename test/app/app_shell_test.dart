@@ -1,52 +1,71 @@
 import 'package:astra_office/app/astra_office_app.dart';
+import 'package:astra_office/core/database/astra_database.dart';
+import 'package:astra_office/features/company/data/local_company_repository.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+AstraDatabase createTestDatabase() {
+  return AstraDatabase.forTesting(NativeDatabase.memory());
+}
+
 void main() {
   testWidgets('shows the office workspace on launch', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const AstraOfficeApp());
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
 
     expect(find.text('Astra Office'), findsOneWidget);
-    expect(find.text('Your virtual office starts here.'), findsOneWidget);
+    expect(find.text('Your workspace'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('uses a navigation rail on medium layouts', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
     tester.view.physicalSize = const Size(700, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const AstraOfficeApp());
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('uses extended rail on wide layouts', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const AstraOfficeApp());
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
 
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
     expect(rail.extended, isTrue);
   });
 
   testWidgets('switches pages on navigation selection', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const AstraOfficeApp());
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tasks').last);
     await tester.pumpAndSettle();
 
@@ -54,5 +73,52 @@ void main() {
       find.text('Project tasks and execution history will appear here.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('creates and displays a company in the office', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New company'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Astra Labs');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Astra Labs'), findsOneWidget);
+  });
+
+  testWidgets('creates and displays an AI agent', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final companies = LocalCompanyRepository(database);
+    await companies.create(name: 'Astra Labs');
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agents').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New agent'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Researcher');
+    await tester.enterText(fields.at(1), 'Research');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Researcher'), findsOneWidget);
+    expect(find.text('Research'), findsOneWidget);
   });
 }
