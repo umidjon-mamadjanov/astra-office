@@ -1,215 +1,286 @@
 # Astra Office — Product & Technical Specification
 
-- **Document status:** Initial baseline
+- **Status:** Updated architecture baseline
 - **Product:** Astra Office
-- **Repository:** `umidjon-mamadjanov/astra-office`
 - **License:** Apache License 2.0
-- **Application model:** Local-first, cloud-AI-enabled cross-platform client
+- **Application model:** Local-first, cross-platform Flutter client with user-managed cloud AI connections
+- **Targets:** Android, iOS, Windows, Linux, macOS
 
 ## 1. Product summary
 
-Astra Office is a cross-platform application in which an individual can create a virtual company, configure AI agents as employees, organize them into departments, assign work, and monitor execution in a 2D pixel-art office.
+Astra Office lets a user create a virtual company staffed by multiple configurable AI agents. Agents have roles, skills, instructions, memory, model assignments, and explicit permissions. They collaborate on projects through a multi-agent orchestration engine that plans work, delegates tasks, tracks dependencies, passes context, reviews outputs, and reports results.
 
-The office is a visualization and control surface. An animated character must reflect real application state; animation alone must never be presented as proof that an agent completed work.
+A 2D pixel-art office visualizes real agent and task state. It is not a decorative simulation: an agent's animation must reflect its actual execution status.
 
-## 2. Goals
+## 2. Non-negotiable product decisions
 
-1. Make multi-agent workflows understandable to non-specialist users.
-2. Provide a customizable virtual company rather than a fixed chatbot interface.
-3. Support user-selected cloud AI providers through replaceable adapters.
-4. Keep company data on the user's device by default.
-5. Avoid requiring an Astra-operated backend for the first usable release.
-6. Build one shared Flutter/Dart application for Android, iOS, Windows, Linux, and macOS.
-7. Adapt navigation and interaction to phone, tablet, and desktop form factors without forking business logic.
+1. One shared Flutter/Dart codebase for all five initial target platforms.
+2. Users add and manage their own AI provider API configurations and model identifiers (BYOK).
+3. Multiple agents collaborate as a team; multi-agent orchestration is a core product capability, not an optional chat feature.
+4. Company data and orchestration state are local-first.
+5. No Astra-operated server or shared Astra API key is required for the MVP.
+6. The product is provider-agnostic through a documented adapter interface.
+7. Platform-specific behavior is isolated behind capability adapters.
 
-## 3. Non-goals for the MVP
+## 3. Goals and non-goals
 
-- Hosted multi-user collaboration or real-time cross-device synchronization.
-- An Astra-managed AI proxy or shared API-key service.
-- Autonomous unrestricted access to the user's operating system.
-- Unattended purchases, payments, publishing, messaging, or destructive actions.
-- A marketplace for third-party agents.
-- Guaranteed background execution while a mobile application is suspended.
-- Web deployment in the initial platform commitment.
+### Goals
 
-These items require separate product, security, and infrastructure decisions. Web can be evaluated later as a separate target with its own browser capability and persistence constraints.
+- Create and customize companies, departments, projects, and agents.
+- Configure one or more AI API connections and select a model per agent.
+- Support agent delegation, handoffs, task dependencies, review, and bounded parallel execution.
+- Visualize agent activity through a responsive pixel-art office and accessible list-based alternatives.
+- Keep user data on-device by default.
+- Provide predictable permission, approval, cost, and execution controls.
 
-## 4. Target users and primary use cases
+### MVP non-goals
 
-### Target users
+- Astra-hosted proxy, shared API credentials, or paid central infrastructure.
+- Cloud synchronization or multi-user collaboration.
+- Web deployment.
+- Arbitrary support for every API protocol without an adapter.
+- Unrestricted shell, filesystem, browser, or network access for agents.
+- Guaranteed autonomous background execution while a mobile app is suspended.
+- Autonomous external actions without user approval.
 
-- Individuals organizing personal projects.
-- Developers coordinating coding and testing tasks.
-- Small teams experimenting with AI-assisted workflows.
-- Educators and learners building structured project teams.
+## 4. Target platforms and shared-code strategy
 
-### Primary use cases
+| Platform | UX profile | Platform-specific validation |
+|---|---|---|
+| Android | Touch-first, compact/medium | Lifecycle, secure storage, permissions, APK/AAB |
+| iOS | Touch-first, compact/medium | Keychain, sandbox, lifecycle, signing |
+| Windows | Keyboard/pointer, expanded | Window behavior, file dialogs, secure storage, installer |
+| Linux | Keyboard/pointer, expanded | Packaging, file dialogs, secret-service availability |
+| macOS | Keyboard/pointer, expanded | Keychain, sandbox, signing/notarization |
 
-- Create a company and define its name, description, and industry.
-- Add departments such as Development, Design, Research, Marketing, and QA.
-- Create or customize an agent with a role, instructions, model, and permissions.
-- Submit a project goal and convert it into explicit tasks.
-- Assign tasks to agents and inspect their progress.
-- Review outputs and approve or reject proposed actions.
-- Inspect execution history, errors, and estimated provider usage.
+All business logic, orchestration, provider contracts, and data models are shared Dart code. Native code is limited to platform adapters when a maintained Flutter plugin cannot satisfy a requirement. Compact, medium, and expanded layouts must be tested independently.
+
+A shared codebase does not mean identical OS capabilities. The app must detect unsupported capabilities and provide a clear fallback.
 
 ## 5. Functional requirements
 
-### FR-01: Company setup
+### FR-01: Company and department management
 
-The user can create, rename, edit, and delete a local company. A company has a unique local identifier, profile, settings, departments, agents, and projects.
+Users can create, edit, export, and delete local companies and their departments.
 
-### FR-02: Office visualization
+### FR-02: Virtual office
 
-The application displays a 2D pixel-art office. The initial scene includes a small set of rooms and workstations. Users can select an agent to inspect its profile and current task. An accessible list-based view must expose the same essential information without requiring interaction with the animated scene.
+Show a 2D pixel-art office with rooms, workstations, agent sprites, and status indicators. Selecting an agent opens its profile and current work. Provide an accessible list view with the same information.
 
 ### FR-03: Agent management
 
-The user can create, edit, duplicate, disable, and delete agents. An agent configuration includes name, avatar, role, department, instructions/personality, selected provider and model, skills/capabilities, allowed tools and permissions, memory settings, and enabled/disabled state.
+Users can create, clone, edit, pause, and remove agents. Each agent has:
+- Identity: name, avatar, role, department.
+- Instructions: system instructions and communication style.
+- Capabilities: skills and allowed tools.
+- AI configuration: provider connection, model ID, model options.
+- Memory: scope, retention, and user controls.
+- Permissions: allowed operations and approval requirements.
+- Runtime state: idle, planning, working, waiting, reviewing, completed, or failed.
 
-### FR-04: Task management
+### FR-04: User-managed provider connections (BYOK)
 
-Tasks include title, description, status, priority, assigned agent, timestamps, optional dependencies, and output references. Initial statuses are `draft`, `pending`, `assigned`, `running`, `needs_review`, `completed`, `failed`, and `cancelled`.
+Users can add, edit, test, disable, and delete provider connections. A connection may include:
+- Provider adapter/type.
+- User-defined display name.
+- API key or other provider credential.
+- Optional API base URL, where the adapter supports it.
+- Model identifier selected from a fetched list or entered manually.
+- Optional supported request parameters.
 
-### FR-05: Orchestration
+The app must distinguish a **provider connection** from a **model configuration**. One connection may expose multiple models; agents can select different models without duplicating credentials.
 
-The orchestration layer can create a task plan, assign tasks, pass only necessary context, record events, and collect outputs. The MVP favors deterministic, inspectable sequential workflows. Parallel execution is a later enhancement.
+The first adapter should support an OpenAI-compatible chat-completions-style API with configurable HTTPS base URL and model ID. This does not imply compatibility with every provider-specific feature. Additional incompatible APIs need dedicated adapters and tests.
 
-### FR-06: Human approval
+The UI must validate required fields, offer a connection test, display normalized errors, and never expose credentials after saving. Users remain responsible for provider account eligibility, terms, quotas, and billing.
 
-The application must pause for user approval before any action classified as consequential, external, destructive, or difficult to reverse. Users can inspect the proposed action and its arguments before approving it.
+### FR-05: Multi-agent team management
 
-### FR-07: Provider configuration
+Users can create teams containing a coordinator and specialist agents. The coordinator can propose a plan and delegate tasks to suitable agents. Specialist agents return structured outputs and status updates. A reviewer agent or the user can inspect results before a task is marked complete.
 
-Users can configure their own supported cloud provider credentials and select a model per agent. Provider implementations must conform to a common interface. The first release may ship with one provider adapter; additional adapters can follow.
+Agents communicate through persisted task handoffs and structured messages, not through an uncontrolled free-form group chat alone.
 
-### FR-08: Usage visibility
+### FR-06: Multi-agent orchestration
 
-Where provider responses expose usage information, the application records token counts and estimated cost. Estimates must be labelled as estimates and must not be shown when source data is unavailable.
+The orchestration engine must support:
+- Goal intake and structured plan generation.
+- Task decomposition and dependency graphs.
+- Agent selection by role, skills, availability, and configured model.
+- Assignment and delegation.
+- Bounded context sharing between agents.
+- Sequential handoffs and parallel execution of independent tasks.
+- Configurable maximum concurrent agents and execution budgets.
+- Cancellation, retry, timeout, and recovery.
+- Result aggregation and final reporting.
+- Full execution and handoff history.
 
-### FR-09: Local persistence
+For the first implementation, support a bounded workflow with at least three agents. Start with deterministic task ordering and controlled concurrency; do not build an unrestricted autonomous swarm.
 
-Company, agent, project, task, event, and memory metadata are stored locally. Database migrations must be versioned. Users must be able to export and back up their local data.
+### FR-07: Task and project management
 
-### FR-10: Error handling
+Projects contain goals and tasks. Tasks include title, description, status, priority, assigned agent, dependencies, timestamps, outputs, and execution references.
 
-Network failures, rate limits, invalid credentials, unsupported models, malformed responses, and interrupted tasks must produce understandable errors and a recoverable task state.
+Statuses: `draft`, `pending`, `assigned`, `running`, `blocked`, `needs_review`, `completed`, `failed`, and `cancelled`.
 
-### FR-11: Adaptive cross-platform UI
+### FR-08: Human approval and permissions
 
-The app adapts navigation, panel arrangement, input behavior, and office controls to compact, medium, and expanded layouts. Essential workflows must be available on every supported target, even if the interaction pattern differs.
+Every tool has a declared permission scope. Consequential, external, destructive, or difficult-to-reverse actions require explicit user approval. The approval UI shows the exact proposed action and arguments. Rejecting an action must stop that operation and be recorded.
 
-### FR-12: Platform capability fallback
+### FR-09: Memory and context
 
-When a platform does not support a capability (for example, a particular background task or native notification behavior), the application explains the limitation and provides a safe alternative.
+Support task context, agent memory, and company/project knowledge as distinct scopes. The user can inspect, edit, clear, or disable persistent memory. Only relevant, bounded context is sent to a provider.
 
-## 6. Non-functional requirements
+### FR-10: Usage and budget visibility
 
-- **Privacy:** Local data is not uploaded to Astra infrastructure by default.
-- **Security:** Secrets are excluded from source control and protected using platform secure storage where available. Client-side storage is not a guarantee against a compromised device.
-- **Reliability:** Task transitions and execution events are persisted so interrupted work can be diagnosed.
-- **Accessibility:** Important controls have semantic labels, keyboard navigation where applicable, and readable contrast. The office scene has a non-animated accessible alternative.
-- **Performance:** The office scene should remain responsive on supported target devices; rendering performance must be profiled before optimization decisions.
-- **Maintainability:** Provider integrations, persistence, orchestration, and presentation are separated behind interfaces.
-- **Portability:** Shared business logic is written in Dart; platform-specific functionality is isolated behind capability adapters.
-- **Responsive design:** Compact phone, medium tablet, and expanded desktop layouts are explicitly tested.
+Record provider-reported token usage where available. Show cost only when a reliable provider price is configured or supplied; label calculations as estimates. Allow per-task and per-run budgets, maximum steps, and concurrency limits. Stop or request confirmation when a configured limit is reached.
 
-## 7. Proposed technology stack
+### FR-11: Local persistence and portability
 
-| Concern | Initial choice |
-|---|---|
-| Cross-platform application | Flutter / Dart |
-| Pixel-art scene | Flutter CustomPainter; evaluate Flame when needed |
-| State management | Riverpod |
-| Routing | GoRouter |
-| Persistence | SQLite + Drift |
-| HTTP | Dio |
-| Streaming | Provider-specific streaming adapter (SSE or equivalent) |
-| Secret storage | OS-backed secure storage plugin, validated per platform |
-| Platform integration | Flutter plugins and narrow native adapters where needed |
-| Data models | Immutable typed models; code generation where useful |
-| Testing | Dart unit tests, widget tests, integration tests, platform smoke tests |
-| CI | GitHub Actions with platform-specific runners |
+Persist companies, provider metadata, agents, projects, tasks, dependencies, messages, executions, approvals, and usage records locally. Version database migrations and provide backup/export and restore. Never put secret values in ordinary database rows or exported company files.
 
-Dependencies must be reviewed for maintenance, platform support, security, and license compatibility before adoption.
+### FR-12: Error handling
 
-## 8. Data model — initial entities
+Handle invalid credentials, unsupported model IDs, provider-specific errors, rate limits, network loss, timeouts, malformed model output, interrupted executions, and dependency failures. Persist recoverable state and show actionable error messages.
 
-- **Company:** id, name, description, createdAt, settings
-- **Department:** id, companyId, name, description
-- **Agent:** id, companyId, departmentId, name, role, instructions, providerId, modelId, status, permissions
-- **AgentMemory:** id, agentId, kind, content, createdAt, updatedAt
-- **Project:** id, companyId, name, goal, status
-- **Task:** id, projectId, assignedAgentId, title, description, status, priority, timestamps
+### FR-13: Adaptive UI
+
+Adapt navigation and workspace arrangement to compact phone, medium tablet, and expanded desktop layouts. Provide touch targets, keyboard navigation, pointer support, and accessible non-canvas views.
+
+### FR-14: Platform capability fallback
+
+Secure storage, notifications, files, lifecycle, and window behavior use platform adapters. If a capability is unavailable, explain the limitation and offer a safe alternative.
+
+## 6. Multi-agent execution model
+
+A typical run:
+
+1. User submits a company/project goal.
+2. Coordinator proposes a structured plan and identifies required roles.
+3. User reviews or edits the plan.
+4. Orchestrator creates tasks and dependency edges.
+5. Ready tasks are assigned to specialist agents.
+6. Independent tasks may run concurrently within configured limits.
+7. Each agent receives only the required project context and permitted tools.
+8. Outputs are validated and persisted.
+9. Dependent tasks become eligible when prerequisites complete.
+10. Reviewer checks results; failed or rejected work can be revised within limits.
+11. Coordinator aggregates the final report for the user.
+
+The orchestrator, not the language model, is authoritative for task state, permissions, budgets, dependencies, and concurrency. Model output is a proposal and must pass schema and policy validation.
+
+## 7. Provider architecture and user experience
+
+### Provider registry
+
+The app maintains a registry of installed provider adapters. Each adapter declares:
+- Supported authentication method.
+- Endpoint and base URL behavior.
+- Model discovery support, if any.
+- Request and response capabilities.
+- Streaming support.
+- Tool/function calling support.
+- Usage metadata support.
+- Known limitations.
+
+### User workflow
+
+1. Open Settings → AI Providers.
+2. Add a connection and choose an adapter.
+3. Enter the API key and any required endpoint settings.
+4. Fetch available models when supported, or enter a model ID manually.
+5. Test the connection.
+6. Save the connection securely.
+7. Assign a model to each agent.
+
+The app must not claim arbitrary APIs are supported. A custom endpoint is accepted only by an adapter that implements its protocol. HTTPS is required for remote endpoints; do not silently downgrade to insecure HTTP.
+
+### Credential storage
+
+Use platform secure storage where available. Store only a secret reference in the database. Redact keys from logs, errors, diagnostics, and screenshots. Explain that a secret used by a distributed client cannot be made invulnerable on a compromised device. No shared Astra key is embedded in the application.
+
+### Data disclosure
+
+Before a provider connection is used, explain that prompts and selected context are transmitted to that provider under its own privacy policy and terms. Do not send local data to any provider except as needed for a user-initiated run.
+
+## 8. Initial data model
+
+- **Company:** id, name, description, settings
+- **Department:** id, companyId, name
+- **ProviderConnection:** id, adapterId, displayName, baseUrl, authType, secretReference
+- **ModelProfile:** id, connectionId, modelId, capabilities, defaultParameters
+- **Agent:** id, companyId, departmentId, role, instructions, modelProfileId, skills, permissions, status
+- **AgentTeam:** id, companyId, coordinatorAgentId, name
+- **TeamMember:** teamId, agentId, teamRole
+- **Project:** id, companyId, goal, status
+- **Task:** id, projectId, parentTaskId, assignedAgentId, title, status, priority
 - **TaskDependency:** taskId, dependsOnTaskId
-- **Execution:** id, taskId, agentId, status, startedAt, finishedAt, errorSummary
-- **ExecutionEvent:** id, executionId, eventType, payload, createdAt
-- **ProviderConfig:** id, providerType, displayName, modelDefaults, secretReference
+- **AgentMessage:** id, runId, fromAgentId, toAgentId, taskId, messageType, payload, createdAt
+- **AgentMemory:** id, agentId, scope, kind, content, timestamps
+- **ExecutionRun:** id, projectId, status, startedAt, finishedAt, budget
+- **AgentExecution:** id, runId, taskId, agentId, status, timestamps
+- **ExecutionEvent:** id, runId, executionId, eventType, payload, createdAt
+- **Approval:** id, executionId, action, arguments, status, timestamps
 - **UsageRecord:** id, executionId, inputTokens, outputTokens, estimatedCost, currency
 
-Sensitive credentials must not be stored as plain text in ordinary database records. `secretReference` points to a secure-storage entry, not to the secret itself.
+All IDs and relationships must be validated. Secrets are not stored in these ordinary records.
 
-## 9. AI execution and safety model
+## 9. Proposed technology stack
 
-1. The user submits a goal.
-2. The planner proposes a task breakdown.
-3. The user can inspect and edit the plan.
-4. The orchestrator assigns approved tasks to agents.
-5. An agent receives a bounded context and a defined set of capabilities.
-6. Tool requests are validated against permissions.
-7. Consequential actions are paused for human approval.
-8. Outputs and execution events are stored locally.
-9. A reviewer or the user checks the result before completion.
+| Concern | Choice |
+|---|---|
+| Shared app | Flutter / Dart |
+| Pixel-art rendering | CustomPainter; evaluate Flame |
+| State management | Riverpod |
+| Navigation | GoRouter |
+| Local database | SQLite + Drift |
+| Networking | Dio |
+| Provider streaming | Adapter-specific SSE or equivalent |
+| Secure credentials | OS-backed secure storage plugin |
+| Immutable models | Typed Dart models; code generation where useful |
+| Tests | Unit, widget, integration, adapter contract, platform smoke tests |
+| CI | GitHub Actions with platform-specific runners |
 
-AI output is untrusted input. Never execute generated shell commands, scripts, SQL, or file operations merely because a model proposed them. Tool adapters must validate arguments, enforce scope limits, and require approval when appropriate.
+All dependencies require platform support, maintenance, security, and license review before adoption.
 
-## 10. Credential and privacy requirements
+## 10. Security and safety requirements
 
-- Users provide their own provider credentials (BYOK).
-- Credentials must never appear in logs, analytics, crash reports, screenshots, or committed files.
-- Use platform secure storage where available; explain that client-side secrets cannot be guaranteed against a sufficiently privileged or compromised device.
-- Do not embed a shared Astra API key in distributed builds.
-- Clearly disclose which task context is sent to the selected cloud provider.
-- Provide a way to remove provider credentials and delete local company data.
-- Do not transmit local company data to any service except the provider requests explicitly initiated by the user.
+- Treat all model output and tool arguments as untrusted.
+- The orchestrator enforces policy; prompts are not security controls.
+- No arbitrary shell execution in the MVP.
+- File tools are limited to user-selected paths and validated operations.
+- External/destructive actions require approval.
+- Bound maximum steps, tokens, cost, concurrency, context size, and retries.
+- Detect task cycles and invalid dependency graphs.
+- Do not blindly retry non-idempotent operations after ambiguous timeouts.
+- Keep audit records without storing unnecessary sensitive prompt content.
+- Do not log API credentials or include them in exports.
+- Use HTTPS for remote provider endpoints and validate TLS normally.
 
-## 11. Platform requirements and validation
+## 11. MVP acceptance criteria
 
-Initial targets are Android, iOS, Windows, Linux, and macOS. One Flutter codebase is used, with platform-specific adapters and packaging workflows.
+The MVP is acceptable when:
+1. The application launches on a validated target platform.
+2. A user can create a company, department, project, and team.
+3. A user can create at least three agents with different roles.
+4. A user can add their own provider connection and model ID.
+5. A connection test succeeds without exposing the saved API key.
+6. Different agents can use different configured model profiles.
+7. A coordinator delegates a goal to at least two specialist agents.
+8. Task handoffs, dependencies, outputs, and execution events are persisted.
+9. Independent tasks can run concurrently within a configured limit, or the MVP clearly enforces a sequential limit until concurrency is enabled.
+10. A reviewer or user can inspect results before completion.
+11. Consequential tool actions pause for explicit approval.
+12. Company data survives app restart and can be backed up.
+13. Compact and expanded layouts pass widget tests.
+14. Each platform is marked supported only after its build and smoke tests pass.
 
-| Target | Primary UX | Required validation |
-|---|---|---|
-| Android | Touch-first | App lifecycle, secure storage, permissions, APK/AAB build |
-| iOS | Touch-first | Keychain, sandbox, lifecycle, signing and device build |
-| Windows | Keyboard/pointer | Window sizing, file dialogs, credential storage, installer |
-| Linux | Keyboard/pointer | Distribution packaging, file access, secret-service availability |
-| macOS | Keyboard/pointer | Keychain, sandbox, signing/notarization and app bundle |
+## 12. Open decisions
 
-The project must not claim full release readiness for a platform until its build and smoke tests pass. iOS builds require Apple's toolchain on macOS. Background execution is subject to each operating system's restrictions; mobile agents are not guaranteed to run continuously while the app is suspended.
+- Which OpenAI-compatible API features are required for the first adapter?
+- Which native provider adapters should follow?
+- Which default concurrency and budget limits are safe for the first release?
+- Which model capabilities must be declared (streaming, tools, vision, structured output)?
+- Which minimum OS versions are supported after validating Flutter and plugin requirements?
+- Which memory retrieval approach is appropriate for the first release?
 
-## 12. MVP acceptance criteria
-
-The MVP is acceptable when a user can:
-1. Install and launch the application on a validated supported development platform.
-2. Create a company and at least one department.
-3. Create and configure three agents.
-4. Connect one supported cloud AI provider using their own credentials.
-5. Create a project and submit a task.
-6. Run a bounded agent workflow and see real execution status in the office.
-7. Review and approve a proposed consequential action before it runs.
-8. Inspect task outputs and execution history.
-9. Close and reopen the application without losing persisted company data.
-10. Run automated unit and widget tests in CI.
-11. Pass compact and expanded layout tests.
-12. Build and smoke-test each platform before marking that platform as supported for release.
-
-## 13. Open questions
-
-- Which cloud provider should be the first supported integration?
-- Which minimum OS versions should be declared after validating the selected Flutter release?
-- Which pixel-art asset style and dimensions will be used?
-- Should long-term memory begin as user-curated notes before semantic retrieval is introduced?
-- Which export format should be supported first?
-- Which native plugins meet the security, maintenance, and license requirements on all target platforms?
-
-These decisions should be recorded before implementation reaches the affected module.
+Record material decisions as architecture decision records before implementation.
