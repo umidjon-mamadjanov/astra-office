@@ -28,8 +28,7 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('uses an extended navigation rail on wide layouts',
-      (tester) async {
+  testWidgets('uses extended rail on wide layouts', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -41,8 +40,7 @@ void main() {
     expect(rail.extended, isTrue);
   });
 
-  testWidgets('switches workspace when a destination is selected',
-      (tester) async {
+  testWidgets('switches pages on navigation selection', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
