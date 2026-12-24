@@ -99,10 +99,7 @@ class _AppShellState extends State<AppShell> {
             agents: _agents,
           ),
           AgentsPage(companies: _companies, agents: _agents),
-          SettingsPage(
-            connections: _providerConnections,
-            aiClient: _aiClient,
-          ),
+          SettingsPage(connections: _providerConnections, aiClient: _aiClient),
         ];
 
         return Scaffold(
