@@ -140,40 +140,43 @@ void main() {
     client.close();
   });
 
-  test('rejects tasks without a model before creating an execution run', () async {
-    final company = await companies.create(name: 'Astra Labs');
-    final project = await projects.create(
-      companyId: company.id,
-      name: 'Runtime test',
-    );
-    final agent = await agents.create(
-      companyId: company.id,
-      name: 'Researcher',
-      role: 'Research',
-    );
-    final task = await tasks.create(
-      projectId: project.id,
-      title: 'Unconfigured task',
-      assignedAgentId: agent.id,
-    );
-    final client = OpenAiCompatibleClient(
-      secretStore: secrets,
-      httpClient: MockClient((_) async => http.Response('{}', 200)),
-    );
-    final service = TaskExecutionService(
-      database: database,
-      providers: providers,
-      aiClient: client,
-    );
+  test(
+    'rejects tasks without a model before creating an execution run',
+    () async {
+      final company = await companies.create(name: 'Astra Labs');
+      final project = await projects.create(
+        companyId: company.id,
+        name: 'Runtime test',
+      );
+      final agent = await agents.create(
+        companyId: company.id,
+        name: 'Researcher',
+        role: 'Research',
+      );
+      final task = await tasks.create(
+        projectId: project.id,
+        title: 'Unconfigured task',
+        assignedAgentId: agent.id,
+      );
+      final client = OpenAiCompatibleClient(
+        secretStore: secrets,
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+      );
+      final service = TaskExecutionService(
+        database: database,
+        providers: providers,
+        aiClient: client,
+      );
 
-    await expectLater(
-      service.execute(task: task, agent: agent),
-      throwsA(isA<StateError>()),
-    );
-    expect(
-      await database.customSelect('SELECT * FROM execution_runs').get(),
-      isEmpty,
-    );
-    client.close();
-  });
+      await expectLater(
+        service.execute(task: task, agent: agent),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        await database.customSelect('SELECT * FROM execution_runs').get(),
+        isEmpty,
+      );
+      client.close();
+    },
+  );
 }

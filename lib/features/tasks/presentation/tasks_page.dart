@@ -146,7 +146,6 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
     }
   }
 
-
   Future<void> _executeTask(Task task) async {
     final agentId = task.assignedAgentId;
     if (agentId == null || _runningTaskId != null) return;
@@ -169,9 +168,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Task result'),
-          content: SingleChildScrollView(
-            child: SelectableText(result.content),
-          ),
+          content: SingleChildScrollView(child: SelectableText(result.content)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -182,9 +179,11 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
       );
     } catch (error) {
       if (!mounted) return;
-      _showMessage(error is StateError || error is ArgumentError
-          ? error.toString().replaceFirst('Bad state: ', '')
-          : 'Task execution failed. Check the provider settings.');
+      _showMessage(
+        error is StateError || error is ArgumentError
+            ? error.toString().replaceFirst('Bad state: ', '')
+            : 'Task execution failed. Check the provider settings.',
+      );
     } finally {
       if (mounted) setState(() => _runningTaskId = null);
     }
@@ -333,7 +332,8 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                                 children: [
                                   IconButton(
                                     tooltip: 'Run task with assigned agent',
-                                    onPressed: task.assignedAgentId != null &&
+                                    onPressed:
+                                        task.assignedAgentId != null &&
                                             (task.status == 'assigned' ||
                                                 task.status == 'pending') &&
                                             _runningTaskId == null
@@ -350,19 +350,21 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                                         : const Icon(Icons.play_arrow_rounded),
                                   ),
                                   DropdownButton<String>(
-                                value: task.status,
-                                onChanged: (status) {
-                                  if (status == null) return;
-                                  _updateTaskStatus(task, status);
-                                },
-                                items: [
-                                  for (final status
-                                      in LocalTaskRepository.statuses)
-                                    DropdownMenuItem(
-                                      value: status,
-                                      child: Text(status.replaceAll('_', ' ')),
-                                    ),
-                                ],
+                                    value: task.status,
+                                    onChanged: (status) {
+                                      if (status == null) return;
+                                      _updateTaskStatus(task, status);
+                                    },
+                                    items: [
+                                      for (final status
+                                          in LocalTaskRepository.statuses)
+                                        DropdownMenuItem(
+                                          value: status,
+                                          child: Text(
+                                            status.replaceAll('_', ' '),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ],
                               ),

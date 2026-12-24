@@ -49,13 +49,17 @@ class TaskExecutionService {
       throw StateError('Assign an enabled model to this agent first.');
     }
 
-    final projectRows = await _database.customSelect(
-      'SELECT company_id FROM projects WHERE id = ?',
-      variables: [Variable.withString(task.projectId)],
-    ).get();
+    final projectRows = await _database
+        .customSelect(
+          'SELECT company_id FROM projects WHERE id = ?',
+          variables: [Variable.withString(task.projectId)],
+        )
+        .get();
     if (projectRows.isEmpty ||
         projectRows.single.read<String>('company_id') != agent.companyId) {
-      throw ArgumentError('The agent and task must belong to the same company.');
+      throw ArgumentError(
+        'The agent and task must belong to the same company.',
+      );
     }
 
     final available = await _providers.getAll();
@@ -66,7 +70,9 @@ class TaskExecutionService {
           item.enabled,
     );
     if (matches.isEmpty) {
-      throw StateError('The agent model connection is unavailable or disabled.');
+      throw StateError(
+        'The agent model connection is unavailable or disabled.',
+      );
     }
     final connection = matches.first;
 
