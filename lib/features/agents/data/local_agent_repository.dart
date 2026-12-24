@@ -61,16 +61,18 @@ class LocalAgentRepository {
   }
 
   Future<List<Agent>> getForCompany(String companyId) async {
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database
+        .customSelect(
+          '''
       SELECT id, company_id, name, role, instructions, status,
              created_at, updated_at
       FROM agents
       WHERE company_id = ?
       ORDER BY created_at ASC
       ''',
-      variables: [Variable.withString(companyId)],
-    ).get();
+          variables: [Variable.withString(companyId)],
+        )
+        .get();
 
     return rows.map(_mapRow).toList(growable: false);
   }
