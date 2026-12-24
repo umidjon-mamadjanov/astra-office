@@ -430,13 +430,20 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _assignedAgentId,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Assign to agent'),
             items: [
               const DropdownMenuItem(value: '', child: Text('Unassigned')),
               for (final agent in widget.agents)
                 DropdownMenuItem(
                   value: agent.id,
-                  child: Text('${agent.name} — ${agent.role}'),
+                  child: SizedBox(
+                    width: 160,
+                    child: Text(
+                      agent.name,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
             ],
             onChanged: (value) {

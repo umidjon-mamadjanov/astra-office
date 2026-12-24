@@ -128,7 +128,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'Create first page');
     await tester.tap(find.byType(DropdownButtonFormField<String>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Planner — Planning').last);
+    await tester.tap(find.text('Planner').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
