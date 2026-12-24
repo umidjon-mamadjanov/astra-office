@@ -13,7 +13,13 @@ Astra Office is an open-source, cross-platform application for creating and mana
 - Visualize agent activity in a 2D pixel-art office.
 - Let users connect their own cloud AI provider accounts (BYOK).
 - Keep company data local by default; no Astra-hosted server is required for the MVP.
-- Support Android, iOS, Windows, Linux, and macOS from a shared Flutter codebase.
+- Support Android, iOS, Windows, Linux, and macOS from one shared Flutter/Dart codebase.
+
+## Cross-platform approach
+
+Astra Office is one Flutter application, not five separate apps. Shared Dart modules contain the product's domain logic, task orchestration, agent management, provider contracts, and persistence abstractions. Platform-specific features such as secure storage, file access, notifications, app lifecycle, and desktop window behavior are isolated behind adapters.
+
+The interface adapts to compact phone, medium tablet, and expanded desktop layouts. Essential workflows remain available even when a platform does not support a particular native capability.
 
 ## Planned technology
 
@@ -25,9 +31,10 @@ Astra Office is an open-source, cross-platform application for creating and mana
 | Navigation | GoRouter |
 | Local database | SQLite with Drift |
 | Networking | Dio; streaming adapter where supported |
-| Secure local secrets | OS-backed secure storage |
+| Secure local secrets | OS-backed secure storage, validated per platform |
+| Platform features | Flutter plugins and narrow native adapters |
 | Tests | Dart unit/widget tests and Flutter integration tests |
-| CI | GitHub Actions |
+| CI | GitHub Actions with platform-specific runners |
 
 These are initial decisions and may be revised through documented architecture decision records.
 
@@ -35,7 +42,7 @@ These are initial decisions and may be revised through documented architecture d
 
 The MVP is a **local-first client**. The Flutter application owns the user interface, local company data, task state, and orchestration flow. AI inference is performed by a cloud provider selected and configured by the user. Provider credentials are user-owned and must never be committed to the repository.
 
-The MVP does not require a central Astra Office server. Optional synchronization, collaboration, and hosted services are out of scope until separately designed.
+The MVP does not require a central Astra Office server. Optional synchronization, collaboration, and hosted services are out of scope until separately designed. Secure storage protects credentials at rest but cannot make a secret in a distributed client impossible to extract from a compromised device.
 
 ## Target platforms
 
@@ -45,7 +52,7 @@ The MVP does not require a central Astra Office server. Optional synchronization
 - Linux
 - macOS
 
-Platform support depends on the current Flutter support matrix and the availability of the relevant build environment. In particular, iOS builds require Apple's toolchain on macOS.
+Build, signing, packaging, native capabilities, and release validation are platform-specific. iOS builds require Apple's toolchain on macOS. Background execution on mobile is constrained by the operating system.
 
 ## Documentation
 
