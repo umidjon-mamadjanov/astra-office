@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/database/astra_database.dart';
+import '../core/security/flutter_secure_secret_store.dart';
 import '../core/design_system/app_breakpoints.dart';
 import '../features/agents/data/local_agent_repository.dart';
 import '../features/agents/presentation/agents_page.dart';
 import '../features/company/data/local_company_repository.dart';
 import '../features/office/presentation/office_page.dart';
+import '../features/settings/data/provider_connection_repository.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/projects/data/local_project_repository.dart';
 import '../features/tasks/data/local_task_repository.dart';
@@ -50,6 +52,7 @@ class _AppShellState extends State<AppShell> {
   late final LocalAgentRepository _agents;
   late final LocalProjectRepository _projects;
   late final LocalTaskRepository _tasks;
+  late final ProviderConnectionRepository _providerConnections;
 
   @override
   void initState() {
@@ -58,6 +61,10 @@ class _AppShellState extends State<AppShell> {
     _agents = LocalAgentRepository(widget.database);
     _projects = LocalProjectRepository(widget.database);
     _tasks = LocalTaskRepository(widget.database);
+    _providerConnections = ProviderConnectionRepository(
+      widget.database,
+      FlutterSecureSecretStore(),
+    );
   }
 
   void _selectDestination(int index) {
@@ -81,7 +88,7 @@ class _AppShellState extends State<AppShell> {
             agents: _agents,
           ),
           AgentsPage(companies: _companies, agents: _agents),
-          const SettingsPage(),
+          SettingsPage(connections: _providerConnections),
         ];
 
         return Scaffold(
