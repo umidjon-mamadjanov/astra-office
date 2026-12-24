@@ -2,24 +2,36 @@
 
 **Your AI-powered virtual company.**
 
-Astra Office is an open-source, cross-platform application for creating and managing a customizable virtual company staffed by AI agents. Users can create departments, configure AI employees, assign projects and tasks, and observe work through a 2D pixel-art office.
+Astra Office is an open-source, cross-platform application for building and managing a customizable virtual company staffed by multiple AI agents. Users create departments, configure agents, connect their own AI APIs, assign projects, and observe collaborative work in a 2D pixel-art office.
 
-> **Project status:** Early planning / foundation. The repository currently contains project documentation; the application implementation has not started.
+> **Project status:** Early planning / foundation. The repository contains product and architecture documentation; application implementation has not started.
 
-## Product goals
+## Product principles
 
-- Create a personal virtual company with configurable AI employees.
-- Coordinate agents through explicit tasks, handoffs, and review steps.
-- Visualize agent activity in a 2D pixel-art office.
-- Let users connect their own cloud AI provider accounts (BYOK).
-- Keep company data local by default; no Astra-hosted server is required for the MVP.
-- Support Android, iOS, Windows, Linux, and macOS from one shared Flutter/Dart codebase.
+- **Cross-platform:** one shared Flutter/Dart application for Android, iOS, Windows, Linux, and macOS.
+- **Bring Your Own API (BYOK):** users add and manage their own AI provider connections, API keys, endpoints, and model identifiers.
+- **Multi-agent by design:** agents have distinct roles and collaborate through task delegation, handoffs, shared project context, review, and execution events.
+- **Local-first:** company data and orchestration state are stored on the user's device by default.
+- **Provider-agnostic:** the product uses a common provider contract and adapters; it is not tied to one AI vendor.
+- **No mandatory Astra server:** the MVP does not require infrastructure operated or paid for by Astra.
 
 ## Cross-platform approach
 
-Astra Office is one Flutter application, not five separate apps. Shared Dart modules contain the product's domain logic, task orchestration, agent management, provider contracts, and persistence abstractions. Platform-specific features such as secure storage, file access, notifications, app lifecycle, and desktop window behavior are isolated behind adapters.
+Astra Office is one Flutter application, not five separately maintained products. Shared Dart modules own domain rules, orchestration, agent management, provider contracts, persistence abstractions, and most UI behavior.
 
-The interface adapts to compact phone, medium tablet, and expanded desktop layouts. Essential workflows remain available even when a platform does not support a particular native capability.
+Platform-specific capabilities—secure credential storage, file access, notifications, lifecycle handling, window behavior, packaging, and signing—are isolated behind adapters. The UI adapts to compact phone, medium tablet, and expanded desktop layouts. Platform support is only claimed after build and smoke-test validation on that target.
+
+## User-managed AI providers
+
+Users add their own provider configurations. A configuration can include a provider type, display name, API key, optional base URL, model identifier, and supported request options. Credentials are stored using the platform's secure storage facility where available; they are never committed to source control or sent to Astra servers.
+
+The first provider implementation should support a well-defined OpenAI-compatible API format with a custom base URL and model ID. Additional providers with incompatible APIs require dedicated adapters. The app must not claim that an arbitrary URL or API is supported merely because a user can enter it.
+
+Users can assign different configured models to different agents. API usage and billing remain with the provider account chosen by the user.
+
+## Multi-agent behavior
+
+A user can create a team with a coordinator and specialist agents. The orchestration engine turns an approved goal into tasks, assigns tasks to agents, tracks dependencies, passes bounded context, records handoffs, and combines outputs. Independent tasks may run concurrently within user-configured limits. Agents do not gain unrestricted access to tools or external services.
 
 ## Planned technology
 
@@ -30,19 +42,11 @@ The interface adapts to compact phone, medium tablet, and expanded desktop layou
 | State management | Riverpod |
 | Navigation | GoRouter |
 | Local database | SQLite with Drift |
-| Networking | Dio; streaming adapter where supported |
+| Networking | Dio and provider-specific streaming adapters |
 | Secure local secrets | OS-backed secure storage, validated per platform |
 | Platform features | Flutter plugins and narrow native adapters |
 | Tests | Dart unit/widget tests and Flutter integration tests |
 | CI | GitHub Actions with platform-specific runners |
-
-These are initial decisions and may be revised through documented architecture decision records.
-
-## Architecture at a glance
-
-The MVP is a **local-first client**. The Flutter application owns the user interface, local company data, task state, and orchestration flow. AI inference is performed by a cloud provider selected and configured by the user. Provider credentials are user-owned and must never be committed to the repository.
-
-The MVP does not require a central Astra Office server. Optional synchronization, collaboration, and hosted services are out of scope until separately designed. Secure storage protects credentials at rest but cannot make a secret in a distributed client impossible to extract from a compromised device.
 
 ## Target platforms
 
@@ -52,7 +56,7 @@ The MVP does not require a central Astra Office server. Optional synchronization
 - Linux
 - macOS
 
-Build, signing, packaging, native capabilities, and release validation are platform-specific. iOS builds require Apple's toolchain on macOS. Background execution on mobile is constrained by the operating system.
+Web is not part of the initial platform commitment. iOS builds require Apple's toolchain on macOS. Background execution on mobile is constrained by the operating system; uninterrupted autonomous work is not guaranteed while the app is suspended.
 
 ## Documentation
 
@@ -67,7 +71,7 @@ The first milestone is documentation and project scaffolding. No installable app
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Feature proposals and bug reports should include reproducible details and expected behavior.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
