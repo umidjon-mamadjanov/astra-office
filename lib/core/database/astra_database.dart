@@ -4,7 +4,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 class AstraDatabase extends GeneratedDatabase {
   AstraDatabase() : super(driftDatabase(name: 'astra_office'));
 
-  AstraDatabase.forTesting(QueryExecutor executor) : super(executor);
+  AstraDatabase.forTesting(super.executor);
 
   @override
   int get schemaVersion => 1;
