@@ -60,9 +60,11 @@ class _AppShellState extends State<AppShell> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(AppShell._destinations[_selectedIndex].label == 'Office'
-                ? 'Astra Office'
-                : AppShell._destinations[_selectedIndex].label),
+            title: Text(
+              AppShell._destinations[_selectedIndex].label == 'Office'
+                  ? 'Astra Office'
+                  : AppShell._destinations[_selectedIndex].label,
+            ),
           ),
           body: Row(
             children: [
@@ -71,8 +73,9 @@ class _AppShellState extends State<AppShell> {
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: _selectDestination,
                   extended: expanded,
-                  labelType:
-                      expanded ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                  labelType: expanded
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
                   destinations: [
                     for (final destination in AppShell._destinations)
                       NavigationRailDestination(
