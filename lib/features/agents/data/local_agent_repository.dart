@@ -29,7 +29,7 @@ class LocalAgentRepository {
     final id = _uuid.v4();
     final normalizedInstructions = instructions.trim();
 
-    await _database.customUpdate(
+    await _database.customInsert(
       '''
       INSERT INTO agents (
         id, company_id, name, role, instructions, status,
@@ -45,8 +45,8 @@ class LocalAgentRepository {
         Variable.withInt(now.microsecondsSinceEpoch),
         Variable.withInt(now.microsecondsSinceEpoch),
       ],
-      updates: {TableUpdate.onTableName('agents')},
     );
+    _database.notifyUpdates({const TableUpdate('agents')});
 
     return Agent(
       id: id,
@@ -76,31 +76,27 @@ class LocalAgentRepository {
   }
 
   Stream<List<Agent>> watchForCompany(String companyId) {
-    return _database
-        .customSelect(
-          '''
-          SELECT id, company_id, name, role, instructions, status,
-                 created_at, updated_at
-          FROM agents
-          WHERE company_id = ?
-          ORDER BY created_at ASC
-          ''',
-          variables: [Variable.withString(companyId)],
-          readsFrom: {TableUpdate.onTableName('agents')},
-        )
-        .watch()
-        .map((rows) => rows.map(_mapRow).toList(growable: false));
+    return _watchAgents(companyId);
+  }
+
+  Stream<List<Agent>> _watchAgents(String companyId) async* {
+    yield await getForCompany(companyId);
+    await for (final _ in _database.tableUpdates(
+      const TableUpdateQuery.onTableName('agents'),
+    )) {
+      yield await getForCompany(companyId);
+    }
   }
 
   Future<void> delete(String id) async {
     await _database.customUpdate(
       'DELETE FROM agents WHERE id = ?',
       variables: [Variable.withString(id)],
-      updates: {TableUpdate.onTableName('agents')},
     );
+    _database.notifyUpdates({const TableUpdate('agents')});
   }
 
-  Agent _mapRow(TypedResult row) {
+  Agent _mapRow(QueryRow row) {
     return Agent(
       id: row.read<String>('id'),
       companyId: row.read<String>('company_id'),
