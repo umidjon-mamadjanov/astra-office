@@ -30,7 +30,9 @@ class OfficePage extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(controller.text),
             child: const Text('Create'),
           ),
         ],
@@ -44,9 +46,9 @@ class OfficePage extends StatelessWidget {
       await companies.create(name: name);
     } on ArgumentError {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a company name.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter a company name.')));
     }
   }
 

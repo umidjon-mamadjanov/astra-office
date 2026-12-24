@@ -6,11 +6,7 @@ import '../data/local_agent_repository.dart';
 import '../domain/agent.dart';
 
 class AgentsPage extends StatefulWidget {
-  const AgentsPage({
-    super.key,
-    required this.companies,
-    required this.agents,
-  });
+  const AgentsPage({super.key, required this.companies, required this.agents});
 
   final LocalCompanyRepository companies;
   final LocalAgentRepository agents;
@@ -44,10 +40,9 @@ class _AgentsPageState extends State<AgentsPage> {
                 labelText: 'Role',
                 hintText: 'e.g. Researcher',
               ),
-              onSubmitted: (_) => Navigator.of(dialogContext).pop((
-                nameController.text,
-                roleController.text,
-              )),
+              onSubmitted: (_) => Navigator.of(
+                dialogContext,
+              ).pop((nameController.text, roleController.text)),
             ),
           ],
         ),
@@ -57,10 +52,9 @@ class _AgentsPageState extends State<AgentsPage> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop((
-              nameController.text,
-              roleController.text,
-            )),
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop((nameController.text, roleController.text)),
             child: const Text('Create'),
           ),
         ],
@@ -95,7 +89,9 @@ class _AgentsPageState extends State<AgentsPage> {
       stream: widget.companies.watchAll(),
       builder: (context, companySnapshot) {
         if (companySnapshot.hasError) {
-          return const Center(child: Text('Could not load company workspaces.'));
+          return const Center(
+            child: Text('Could not load company workspaces.'),
+          );
         }
         if (!companySnapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
