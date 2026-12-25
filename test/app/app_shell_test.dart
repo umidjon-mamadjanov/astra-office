@@ -1,6 +1,7 @@
 import 'package:astra_office/app/astra_office_app.dart';
 import 'package:astra_office/core/database/astra_database.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
+import 'package:astra_office/features/projects/data/local_project_repository.dart';
 import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +136,37 @@ void main() {
 
     expect(find.text('Build homepage'), findsOneWidget);
     expect(find.textContaining('Planner'), findsOneWidget);
+  });
+
+
+  testWidgets('opens execution history from the Tasks workspace', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final company = await LocalCompanyRepository(
+      database,
+    ).create(name: 'Astra Labs');
+    await LocalProjectRepository(
+      database,
+    ).create(companyId: company.id, name: 'Website');
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AstraOfficeApp(database: database));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasks').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run history'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No execution runs yet. Run an assigned task to begin.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('creates and displays an AI agent', (tester) async {
