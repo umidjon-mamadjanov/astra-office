@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Show task execution test formatter output temporarily
+        run: dart format --output=show test/features/agents/task_execution_service_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
