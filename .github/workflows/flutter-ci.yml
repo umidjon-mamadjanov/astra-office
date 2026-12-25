@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Show formatter output temporarily
+        run: dart format --output=show lib/features/agents/data/execution_history_repository.dart lib/features/agents/presentation/execution_history_panel.dart lib/features/tasks/presentation/tasks_page.dart test/features/agents/execution_history_repository_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
