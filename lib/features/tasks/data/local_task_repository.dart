@@ -2,304 +2,330 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/astra_database.dart';
-import '../../agents/data/local_agent_repository.dart';
-import '../../agents/domain/agent.dart';
-import '../../tasks/data/local_task_repository.dart';
-import '../../tasks/domain/task.dart';
-import 'task_execution_service.dart';
+import '../domain/task.dart';
 
-enum CoordinationState {
-  taskNeedsReview,
-  waitingForReview,
-  blockedByDependencies,
-  completed,
-}
-
-class CoordinationResult {
-  const CoordinationResult({
-    required this.runId,
-    required this.state,
-    this.task,
-    this.agent,
-    this.execution,
-  });
-
-  final String runId;
-  final CoordinationState state;
-  final Task? task;
-  final Agent? agent;
-  final TaskExecutionResult? execution;
-}
-
-/// Runs one assigned project task per invocation. Every AI result must be
-/// reviewed and marked completed by a person before the next task is delegated.
-class MultiAgentCoordinator {
-  MultiAgentCoordinator({
-    required AstraDatabase database,
-    required LocalTaskRepository tasks,
-    required LocalAgentRepository agents,
-    required TaskExecutionService execution,
-  }) : _database = database,
-       _tasks = tasks,
-       _agents = agents,
-       _execution = execution;
+class LocalTaskRepository {
+  LocalTaskRepository(this._database);
 
   final AstraDatabase _database;
-  final LocalTaskRepository _tasks;
-  final LocalAgentRepository _agents;
-  final TaskExecutionService _execution;
-
   static const _uuid = Uuid();
-  static const int maxTasksPerProject = 5;
 
-  Future<CoordinationResult> runNext({
-    required String companyId,
+  static const statuses = <String>{
+    'draft',
+    'pending',
+    'assigned',
+    'running',
+    'blocked',
+    'needs_review',
+    'completed',
+    'failed',
+    'cancelled',
+  };
+
+  static const priorities = <String>{'low', 'normal', 'high', 'urgent'};
+
+  Future<Task> create({
     required String projectId,
+    required String title,
+    String description = '',
+    String priority = 'normal',
+    String? assignedAgentId,
   }) async {
-    final projectRows = await _database
-        .customSelect(
-          'SELECT name FROM projects WHERE id = ? AND company_id = ?',
-          variables: [
-            Variable.withString(projectId),
-            Variable.withString(companyId),
-          ],
-        )
-        .get();
-    if (projectRows.isEmpty) {
-      throw ArgumentError('The project does not belong to this company.');
+    final normalizedTitle = title.trim();
+    if (normalizedTitle.isEmpty) {
+      throw ArgumentError.value(title, 'title', 'Task title cannot be empty.');
     }
-    final projectName = projectRows.single.read<String>('name');
-    final goal = 'Project coordination: $projectName [project:$projectId]';
-
-    final parentRows = await _database
-        .customSelect(
-          '''
-          SELECT id, status FROM execution_runs
-          WHERE company_id = ? AND goal = ?
-            AND status IN ('running', 'waiting_approval')
-          ORDER BY created_at DESC LIMIT 1
-          ''',
-          variables: [
-            Variable.withString(companyId),
-            Variable.withString(goal),
-          ],
-        )
-        .get();
-
-    late final String runId;
-    if (parentRows.isEmpty) {
-      final now = DateTime.now().toUtc().microsecondsSinceEpoch;
-      runId = _uuid.v4();
-      await _database.customInsert(
-        '''
-        INSERT INTO execution_runs (
-          id, company_id, goal, status, started_at, created_at
-        ) VALUES (?, ?, ?, 'running', ?, ?)
-        ''',
-        variables: [
-          Variable.withString(runId),
-          Variable.withString(companyId),
-          Variable.withString(goal),
-          Variable.withInt(now),
-          Variable.withInt(now),
-        ],
-      );
-    } else {
-      runId = parentRows.single.read<String>('id');
-      final status = parentRows.single.read<String>('status');
-      if (status == 'running') {
-        throw StateError(
-          'This project coordination is already running. '
-          'Wait for it to finish before starting another step.',
-        );
-      }
-      final claimed = await _database.customUpdate(
-        '''
-        UPDATE execution_runs SET status = 'running', finished_at = NULL
-        WHERE id = ? AND status = 'waiting_approval'
-        ''',
-        variables: [Variable.withString(runId)],
-      );
-      if (claimed != 1) {
-        throw StateError('The coordination run is no longer available.');
-      }
+    if (!priorities.contains(priority)) {
+      throw ArgumentError.value(priority, 'priority', 'Unknown task priority.');
+    }
+    if (assignedAgentId != null) {
+      await _validateAgentAssignment(projectId, assignedAgentId);
     }
 
-    _database.notifyUpdates({const TableUpdate('execution_runs')});
+    final initialStatus = assignedAgentId == null ? 'pending' : 'assigned';
+    final now = DateTime.now().toUtc();
+    final id = _uuid.v4();
+    final normalizedDescription = description.trim();
 
-    try {
-      final projectTasks = await _tasks.getForProject(projectId);
-      final assignedTasks = projectTasks
-          .where((task) => task.assignedAgentId != null)
-          .toList(growable: false);
-
-      if (assignedTasks.isEmpty) {
-        await _finishRun(runId, 'completed');
-        return CoordinationResult(
-          runId: runId,
-          state: CoordinationState.completed,
-        );
-      }
-      if (assignedTasks.length > maxTasksPerProject) {
-        throw StateError(
-          'This coordinator supports at most $maxTasksPerProject assigned '
-          'tasks per project in one workflow.',
-        );
-      }
-
-      final reviewTask = assignedTasks.where(
-        (task) => task.status == 'needs_review',
-      );
-      if (reviewTask.isNotEmpty) {
-        await _finishRun(runId, 'waiting_approval');
-        return CoordinationResult(
-          runId: runId,
-          state: CoordinationState.waitingForReview,
-          task: reviewTask.first,
-        );
-      }
-
-      final failedTask = assignedTasks.where((task) => task.status == 'failed');
-      if (failedTask.isNotEmpty) {
-        throw StateError(
-          'Task "${failedTask.first.title}" failed. Resolve it before '
-          'continuing the project workflow.',
-        );
-      }
-
-      final agents = await _agents.getForCompany(companyId);
-      final readyTasks = <Task>[];
-      for (final task in assignedTasks) {
-        if (task.status != 'assigned' && task.status != 'pending') continue;
-        final dependencyRows = await _database
-            .customSelect(
-              '''
-              SELECT COUNT(*) AS remaining
-              FROM task_dependencies td
-              INNER JOIN tasks dependency ON dependency.id = td.depends_on_task_id
-              WHERE td.task_id = ? AND dependency.status <> 'completed'
-              ''',
-              variables: [Variable.withString(task.id)],
-            )
-            .get();
-        if (dependencyRows.single.read<int>('remaining') == 0) {
-          readyTasks.add(task);
-        }
-      }
-
-      if (readyTasks.isEmpty) {
-        final unfinished = assignedTasks.where(
-          (task) =>
-              task.status != 'completed' &&
-              task.status != 'cancelled' &&
-              task.status != 'draft',
-        );
-        if (unfinished.isNotEmpty) {
-          await _finishRun(runId, 'waiting_approval');
-          return CoordinationResult(
-            runId: runId,
-            state: CoordinationState.blockedByDependencies,
-            task: unfinished.first,
-          );
-        }
-        await _finishRun(runId, 'completed');
-        return CoordinationResult(
-          runId: runId,
-          state: CoordinationState.completed,
-        );
-      }
-
-      readyTasks.sort((a, b) {
-        const rank = {'urgent': 0, 'high': 1, 'normal': 2, 'low': 3};
-        return (rank[a.priority] ?? 2).compareTo(rank[b.priority] ?? 2);
-      });
-      final task = readyTasks.first;
-      final matchingAgent = agents.where(
-        (agent) => agent.id == task.assignedAgentId,
-      );
-      if (matchingAgent.isEmpty) {
-        throw StateError('The task agent is no longer available.');
-      }
-      final agent = matchingAgent.first;
-
-      await _recordCoordinatorMessage(
-        runId: runId,
-        task: task,
-        agent: agent,
-        type: 'coordinator_handoff',
-        payload: {
-          'event': 'task_delegated',
-          'agent': agent.name,
-          'role': agent.role,
-        },
-      );
-
-      final result = await _execution.execute(task: task, agent: agent);
-
-      await _recordCoordinatorMessage(
-        runId: runId,
-        task: task,
-        agent: agent,
-        type: 'coordinator_task_finished',
-        payload: {
-          'event': 'task_result_saved',
-          'child_run_id': result.runId,
-          'model': result.model,
-          'review_required': true,
-        },
-      );
-      await _finishRun(runId, 'waiting_approval');
-
-      return CoordinationResult(
-        runId: runId,
-        state: CoordinationState.taskNeedsReview,
-        task: task,
-        agent: agent,
-        execution: result,
-      );
-    } catch (_) {
-      await _finishRun(runId, 'failed');
-      rethrow;
-    }
-  }
-
-  Future<void> _recordCoordinatorMessage({
-    required String runId,
-    required Task task,
-    required Agent agent,
-    required String type,
-    required Map<String, Object?> payload,
-  }) async {
     await _database.customInsert(
       '''
-      INSERT INTO agent_messages (
-        id, run_id, task_id, sender_agent_id, recipient_agent_id,
-        message_type, payload_json, created_at
-      ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)
+      INSERT INTO tasks (
+        id, project_id, title, description, status, priority,
+        assigned_agent_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''',
       variables: [
-        Variable.withString(_uuid.v4()),
-        Variable.withString(runId),
-        Variable.withString(task.id),
-        Variable.withString(agent.id),
-        Variable.withString(type),
-        Variable.withString(jsonEncode(payload)),
-        Variable.withInt(DateTime.now().toUtc().microsecondsSinceEpoch),
+        Variable.withString(id),
+        Variable.withString(projectId),
+        Variable.withString(normalizedTitle),
+        Variable.withString(normalizedDescription),
+        Variable.withString(initialStatus),
+        Variable.withString(priority),
+        if (assignedAgentId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(assignedAgentId),
+        Variable.withInt(now.microsecondsSinceEpoch),
+        Variable.withInt(now.microsecondsSinceEpoch),
       ],
     );
-    _database.notifyUpdates({const TableUpdate('agent_messages')});
+    _database.notifyUpdates({const TableUpdate('tasks')});
+
+    return Task(
+      id: id,
+      projectId: projectId,
+      title: normalizedTitle,
+      description: normalizedDescription,
+      status: initialStatus,
+      priority: priority,
+      assignedAgentId: assignedAgentId,
+      assignedAgentName: null,
+      createdAt: now,
+      updatedAt: now,
+    );
   }
 
-  Future<void> _finishRun(String runId, String status) async {
-    final now = DateTime.now().toUtc().microsecondsSinceEpoch;
-    await _database.customUpdate(
-      'UPDATE execution_runs SET status = ?, finished_at = ? WHERE id = ?',
+  Future<List<Task>> getForProject(String projectId) async {
+    final rows = await _database
+        .customSelect(
+          '''
+      SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority,
+             t.assigned_agent_id, a.name AS assigned_agent_name,
+             t.created_at, t.updated_at
+      FROM tasks t
+      LEFT JOIN agents a ON a.id = t.assigned_agent_id
+      WHERE t.project_id = ?
+      ORDER BY t.created_at DESC
+      ''',
+          variables: [Variable.withString(projectId)],
+        )
+        .get();
+
+    return rows.map(_mapRow).toList(growable: false);
+  }
+
+  Stream<List<Task>> watchForProject(String projectId) async* {
+    yield await getForProject(projectId);
+    await for (final _ in _database.tableUpdates(
+      const TableUpdateQuery.onTableName('tasks'),
+    )) {
+      yield await getForProject(projectId);
+    }
+  }
+
+  /// Adds a same-project prerequisite edge and prevents dependency cycles.
+  Future<void> addDependency({
+    required String taskId,
+    required String dependsOnTaskId,
+  }) async {
+    if (taskId == dependsOnTaskId) {
+      throw ArgumentError('A task cannot depend on itself.');
+    }
+    final pair = await _database
+        .customSelect(
+          '''
+      SELECT task.project_id AS task_project,
+             dependency.project_id AS dependency_project
+      FROM tasks task
+      INNER JOIN tasks dependency ON dependency.id = ?
+      WHERE task.id = ?
+      ''',
+          variables: [
+            Variable.withString(dependsOnTaskId),
+            Variable.withString(taskId),
+          ],
+        )
+        .get();
+    if (pair.isEmpty) {
+      throw ArgumentError('Both dependency tasks must exist.');
+    }
+    if (pair.single.read<String>('task_project') !=
+        pair.single.read<String>('dependency_project')) {
+      throw ArgumentError('Task dependencies must belong to the same project.');
+    }
+    final cycle = await _database
+        .customSelect(
+          '''
+      WITH RECURSIVE dependency_chain(id) AS (
+        SELECT depends_on_task_id FROM task_dependencies WHERE task_id = ?
+        UNION
+        SELECT td.depends_on_task_id
+        FROM task_dependencies td
+        INNER JOIN dependency_chain chain ON td.task_id = chain.id
+      )
+      SELECT 1 AS found FROM dependency_chain WHERE id = ? LIMIT 1
+      ''',
+          variables: [
+            Variable.withString(dependsOnTaskId),
+            Variable.withString(taskId),
+          ],
+        )
+        .get();
+    if (cycle.isNotEmpty) {
+      throw ArgumentError('This dependency would create a cycle.');
+    }
+    final exists = await _database
+        .customSelect(
+          'SELECT 1 FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?',
+          variables: [
+            Variable.withString(taskId),
+            Variable.withString(dependsOnTaskId),
+          ],
+        )
+        .get();
+    if (exists.isNotEmpty) return;
+    await _database.customInsert(
+      'INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?, ?)',
       variables: [
-        Variable.withString(status),
-        Variable.withInt(now),
-        Variable.withString(runId),
+        Variable.withString(taskId),
+        Variable.withString(dependsOnTaskId),
       ],
     );
-    _database.notifyUpdates({const TableUpdate('execution_runs')});
+    _database.notifyUpdates({const TableUpdate('task_dependencies')});
+  }
+
+  Future<void> removeDependency({
+    required String taskId,
+    required String dependsOnTaskId,
+  }) async {
+    await _database.customUpdate(
+      'DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?',
+      variables: [
+        Variable.withString(taskId),
+        Variable.withString(dependsOnTaskId),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('task_dependencies')});
+  }
+
+  Future<void> updateStatus({
+    required String id,
+    required String status,
+  }) async {
+    if (!statuses.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unknown task status.');
+    }
+
+    await _database.customUpdate(
+      '''
+      UPDATE tasks
+      SET status = ?, updated_at = ?
+      WHERE id = ?
+      ''',
+      variables: [
+        Variable.withString(status),
+        Variable.withInt(DateTime.now().toUtc().microsecondsSinceEpoch),
+        Variable.withString(id),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('tasks')});
+  }
+
+  Future<void> assignAgent({
+    required String taskId,
+    required String? agentId,
+  }) async {
+    if (agentId != null) {
+      final rows = await _database
+          .customSelect(
+            '''
+        SELECT 1
+        FROM tasks t
+        INNER JOIN projects p ON p.id = t.project_id
+        INNER JOIN agents a ON a.company_id = p.company_id
+        WHERE t.id = ? AND a.id = ?
+        LIMIT 1
+        ''',
+            variables: [
+              Variable.withString(taskId),
+              Variable.withString(agentId),
+            ],
+          )
+          .get();
+      if (rows.isEmpty) {
+        throw ArgumentError.value(
+          agentId,
+          'agentId',
+          'Agent must belong to the task company.',
+        );
+      }
+    }
+
+    await _database.customUpdate(
+      '''
+      UPDATE tasks
+      SET assigned_agent_id = ?, updated_at = ?
+      WHERE id = ?
+      ''',
+      variables: [
+        if (agentId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(agentId),
+        Variable.withInt(DateTime.now().toUtc().microsecondsSinceEpoch),
+        Variable.withString(taskId),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('tasks')});
+  }
+
+  Future<void> delete(String id) async {
+    await _database.customUpdate(
+      'DELETE FROM tasks WHERE id = ?',
+      variables: [Variable.withString(id)],
+    );
+    _database.notifyUpdates({
+      const TableUpdate('tasks'),
+      const TableUpdate('task_dependencies'),
+    });
+  }
+
+  Future<void> _validateAgentAssignment(
+    String projectId,
+    String agentId,
+  ) async {
+    final rows = await _database
+        .customSelect(
+          '''
+      SELECT 1
+      FROM projects p
+      INNER JOIN agents a ON a.company_id = p.company_id
+      WHERE p.id = ? AND a.id = ?
+      LIMIT 1
+      ''',
+          variables: [
+            Variable.withString(projectId),
+            Variable.withString(agentId),
+          ],
+        )
+        .get();
+    if (rows.isEmpty) {
+      throw ArgumentError.value(
+        agentId,
+        'assignedAgentId',
+        'Agent must belong to the project company.',
+      );
+    }
+  }
+
+  Task _mapRow(QueryRow row) {
+    return Task(
+      id: row.read<String>('id'),
+      projectId: row.read<String>('project_id'),
+      title: row.read<String>('title'),
+      description: row.read<String>('description'),
+      status: row.read<String>('status'),
+      priority: row.read<String>('priority'),
+      assignedAgentId: row.readNullable<String>('assigned_agent_id'),
+      assignedAgentName: row.readNullable<String>('assigned_agent_name'),
+      createdAt: DateTime.fromMicrosecondsSinceEpoch(
+        row.read<int>('created_at'),
+        isUtc: true,
+      ),
+      updatedAt: DateTime.fromMicrosecondsSinceEpoch(
+        row.read<int>('updated_at'),
+        isUtc: true,
+      ),
+    );
   }
 }
