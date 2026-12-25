@@ -407,33 +407,29 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                   ),
                 )
               else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButton<Project>(
-                        value: selectedProject,
-                        isExpanded: true,
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() => _selectedProjectId = value.id);
-                        },
-                        items: [
-                          for (final project in projectList)
-                            DropdownMenuItem(
-                              value: project,
-                              child: Text(project.name),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final projectSelector = DropdownButton<Project>(
+                      value: selectedProject,
+                      isExpanded: true,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _selectedProjectId = value.id);
+                      },
+                      items: [
+                        for (final project in projectList)
+                          DropdownMenuItem(
+                            value: project,
+                            child: Text(project.name),
+                          ),
+                      ],
+                    );
+                    final addTaskButton = FilledButton.icon(
                       onPressed: () => _createTask(selectedProject),
                       icon: const Icon(Icons.add_task),
                       label: const Text('Add task'),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
+                    );
+                    final runTeamButton = OutlinedButton.icon(
                       onPressed: _coordinating || _runningTaskId != null
                           ? null
                           : () => _runTeam(selectedProject),
@@ -445,8 +441,32 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                             )
                           : const Icon(Icons.groups_2_outlined),
                       label: const Text('Run team'),
-                    ),
-                  ],
+                    );
+
+                    if (constraints.maxWidth < 560) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          projectSelector,
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [addTaskButton, runTeamButton],
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: projectSelector),
+                        const SizedBox(width: 12),
+                        addTaskButton,
+                        const SizedBox(width: 8),
+                        runTeamButton,
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Row(
