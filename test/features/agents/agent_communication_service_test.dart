@@ -143,7 +143,7 @@ void main() {
         senderAgentId: senderId,
         recipientAgentId: recipientId,
         type: AgentMessageType.contextUpdate,
-        payload: {'context': 'x' * 17000},
+        payload: {'context': List<String>.filled(17000, 'x').join()},
       ),
       throwsArgumentError,
     );
