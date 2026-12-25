@@ -116,7 +116,9 @@ void main() {
     );
   });
 
-  test('rejects self-messages, empty payloads and oversized payloads', () async {
+  test(
+    'rejects self-messages, empty payloads and oversized payloads',
+    () async {
     await expectLater(
       communication.send(
         runId: runId,
@@ -147,7 +149,8 @@ void main() {
       ),
       throwsArgumentError,
     );
-  });
+    },
+  );
 
   test('rejects agents or tasks outside the run company', () async {
     final otherCompany = await companies.create(name: 'External company');
