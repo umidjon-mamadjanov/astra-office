@@ -148,14 +148,11 @@ void main() {
     client.close();
   });
 
-
   test('records provider failures and marks the task failed', () async {
     final fixture = await createAssignedTask();
     final client = OpenAiCompatibleClient(
       secretStore: secrets,
-      httpClient: MockClient(
-        (_) async => http.Response('{}', 429),
-      ),
+      httpClient: MockClient((_) async => http.Response('{}', 429)),
     );
     final service = TaskExecutionService(
       database: database,
@@ -170,9 +167,13 @@ void main() {
 
     final taskRows = await tasks.getForProject(fixture.task.projectId);
     expect(taskRows.single.status, 'failed');
-    final runs = await database.customSelect('SELECT * FROM execution_runs').get();
+    final runs = await database
+        .customSelect('SELECT * FROM execution_runs')
+        .get();
     expect(runs.single.read<String>('status'), 'failed');
-    final messages = await database.customSelect('SELECT * FROM agent_messages').get();
+    final messages = await database
+        .customSelect('SELECT * FROM agent_messages')
+        .get();
     expect(messages.single.read<String>('message_type'), 'task_error');
     final payload = jsonDecode(messages.single.read<String>('payload_json'));
     expect(payload['error'], 'Provider rate limit or quota reached.');
