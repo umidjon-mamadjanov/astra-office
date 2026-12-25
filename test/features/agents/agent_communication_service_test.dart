@@ -61,7 +61,7 @@ void main() {
         drift.Variable.withString(companyId),
         drift.Variable.withString('A2A integration test'),
         drift.Variable.withInt(now),
-        driftInt(now),
+        drift.Variable.withInt(now),
       ],
     );
   });
