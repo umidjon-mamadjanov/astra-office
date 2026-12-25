@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Show app shell test formatter output temporarily
+        run: dart format --output=show test/app/app_shell_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
