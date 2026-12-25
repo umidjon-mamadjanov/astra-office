@@ -113,6 +113,86 @@ class LocalTaskRepository {
     }
   }
 
+
+  /// Adds a same-project prerequisite edge and prevents dependency cycles.
+  Future<void> addDependency({
+    required String taskId,
+    required String dependsOnTaskId,
+  }) async {
+    if (taskId == dependsOnTaskId) {
+      throw ArgumentError('A task cannot depend on itself.');
+    }
+    final pair = await _database.customSelect(
+      '''
+      SELECT task.project_id AS task_project,
+             dependency.project_id AS dependency_project
+      FROM tasks task
+      INNER JOIN tasks dependency ON dependency.id = ?
+      WHERE task.id = ?
+      ''',
+      variables: [
+        Variable.withString(dependsOnTaskId),
+        Variable.withString(taskId),
+      ],
+    ).get();
+    if (pair.isEmpty) {
+      throw ArgumentError('Both dependency tasks must exist.');
+    }
+    if (pair.single.read<String>('task_project') !=
+        pair.single.read<String>('dependency_project')) {
+      throw ArgumentError('Task dependencies must belong to the same project.');
+    }
+    final cycle = await _database.customSelect(
+      '''
+      WITH RECURSIVE dependency_chain(id) AS (
+        SELECT depends_on_task_id FROM task_dependencies WHERE task_id = ?
+        UNION
+        SELECT td.depends_on_task_id
+        FROM task_dependencies td
+        INNER JOIN dependency_chain chain ON td.task_id = chain.id
+      )
+      SELECT 1 AS found FROM dependency_chain WHERE id = ? LIMIT 1
+      ''',
+      variables: [
+        Variable.withString(dependsOnTaskId),
+        Variable.withString(taskId),
+      ],
+    ).get();
+    if (cycle.isNotEmpty) {
+      throw ArgumentError('This dependency would create a cycle.');
+    }
+    final exists = await _database.customSelect(
+      'SELECT 1 FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?',
+      variables: [
+        Variable.withString(taskId),
+        Variable.withString(dependsOnTaskId),
+      ],
+    ).get();
+    if (exists.isNotEmpty) return;
+    await _database.customInsert(
+      'INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?, ?)',
+      variables: [
+        Variable.withString(taskId),
+        Variable.withString(dependsOnTaskId),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('task_dependencies')});
+  }
+
+  Future<void> removeDependency({
+    required String taskId,
+    required String dependsOnTaskId,
+  }) async {
+    await _database.customUpdate(
+      'DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?',
+      variables: [
+        Variable.withString(taskId),
+        Variable.withString(dependsOnTaskId),
+      ],
+    );
+    _database.notifyUpdates({const TableUpdate('task_dependencies')});
+  }
+
   Future<void> updateStatus({
     required String id,
     required String status,

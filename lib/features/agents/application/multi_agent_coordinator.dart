@@ -71,7 +71,7 @@ class MultiAgentCoordinator {
       throw ArgumentError('The project does not belong to this company.');
     }
     final projectName = projectRows.single.read<String>('name');
-    final goal = 'Project coordination: $projectName';
+    final goal = 'Project coordination: $projectName [project:$projectId]';
 
     final parentRows = await _database
         .customSelect(
