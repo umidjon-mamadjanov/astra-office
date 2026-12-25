@@ -99,7 +99,9 @@ class AgentCommunicationService {
         .get();
 
     if (participants.isEmpty) {
-      throw ArgumentError('The run or one of the participating agents is unavailable.');
+      throw ArgumentError(
+        'The run or one of the participating agents is unavailable.',
+      );
     }
     final row = participants.single;
     final companyId = row.read<String>('run_company_id');
@@ -211,8 +213,14 @@ class AgentCommunicationService {
       ''',
       variables: [
         Variable.withString(agentId),
-        if (runId == null) const Variable<String>(null) else Variable.withString(runId),
-        if (runId == null) const Variable<String>(null) else Variable.withString(runId),
+        if (runId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(runId),
+        if (runId == null)
+          const Variable<String>(null)
+        else
+          Variable.withString(runId),
         Variable.withInt(limit),
       ],
     ).get();
