@@ -4,6 +4,7 @@ import 'package:astra_office/features/agents/data/local_agent_repository.dart';
 import 'package:astra_office/features/company/data/local_company_repository.dart';
 import 'package:astra_office/features/projects/data/local_project_repository.dart';
 import 'package:astra_office/features/tasks/data/local_task_repository.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,10 +57,10 @@ void main() {
       ) VALUES (?, ?, ?, 'running', ?, ?)
       ''',
       variables: [
-        driftVariable(runId),
-        driftVariable(companyId),
-        driftVariable('A2A integration test'),
-        driftInt(now),
+        drift.Variable.withString(runId),
+        drift.Variable.withString(companyId),
+        drift.Variable.withString('A2A integration test'),
+        drift.Variable.withInt(now),
         driftInt(now),
       ],
     );
