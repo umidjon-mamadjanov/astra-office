@@ -194,19 +194,39 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
         agent: agent.first,
       );
       if (!mounted) return;
-      await showDialog<void>(
+      final markComplete = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Task result'),
-          content: SingleChildScrollView(child: SelectableText(result.content)),
+          title: const Text('Task result — review required'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'The AI result is saved. Review it before marking the task complete.',
+                ),
+                const SizedBox(height: 12),
+                SelectableText(result.content),
+              ],
+            ),
+          ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep for review'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Mark complete'),
             ),
           ],
         ),
       );
+      if (markComplete == true) {
+        await widget.tasks.updateStatus(id: task.id, status: 'completed');
+        if (mounted) _showMessage('Task marked as completed.');
+      }
     } catch (error) {
       if (!mounted) return;
       _showMessage(
