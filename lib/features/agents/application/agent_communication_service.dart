@@ -201,8 +201,9 @@ class AgentCommunicationService {
       );
     }
 
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database
+        .customSelect(
+          '''
       SELECT id, run_id, task_id, sender_agent_id, recipient_agent_id,
              message_type, payload_json, created_at
       FROM agent_messages
@@ -211,19 +212,20 @@ class AgentCommunicationService {
       ORDER BY created_at DESC, id DESC
       LIMIT ?
       ''',
-      variables: [
-        Variable.withString(agentId),
-        if (runId == null)
-          const Variable<String>(null)
-        else
-          Variable.withString(runId),
-        if (runId == null)
-          const Variable<String>(null)
-        else
-          Variable.withString(runId),
-        Variable.withInt(limit),
-      ],
-    ).get();
+          variables: [
+            Variable.withString(agentId),
+            if (runId == null)
+              const Variable<String>(null)
+            else
+              Variable.withString(runId),
+            if (runId == null)
+              const Variable<String>(null)
+            else
+              Variable.withString(runId),
+            Variable.withInt(limit),
+          ],
+        )
+        .get();
 
     return rows.map(_mapRow).toList(growable: false);
   }
