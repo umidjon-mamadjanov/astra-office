@@ -139,9 +139,7 @@ void main() {
   });
 
 
-  testWidgets('opens execution history from the Tasks workspace', (
-    tester,
-  ) async {
+  testWidgets('opens execution history from the Tasks workspace', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
     final company = await LocalCompanyRepository(
