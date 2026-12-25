@@ -4,6 +4,7 @@ import '../core/database/astra_database.dart';
 import '../core/security/flutter_secure_secret_store.dart';
 import '../core/design_system/app_breakpoints.dart';
 import '../features/agents/data/local_agent_repository.dart';
+import '../features/agents/data/execution_history_repository.dart';
 import '../features/agents/application/task_execution_service.dart';
 import '../features/agents/presentation/agents_page.dart';
 import '../features/company/data/local_company_repository.dart';
@@ -58,6 +59,7 @@ class _AppShellState extends State<AppShell> {
   late final ProviderConnectionRepository _providerConnections;
   late final OpenAiCompatibleClient _aiClient;
   late final TaskExecutionService _taskExecution;
+  late final ExecutionHistoryRepository _executionHistory;
 
   @override
   void initState() {
@@ -72,6 +74,7 @@ class _AppShellState extends State<AppShell> {
       _secretStore,
     );
     _aiClient = OpenAiCompatibleClient(secretStore: _secretStore);
+    _executionHistory = ExecutionHistoryRepository(widget.database);
     _taskExecution = TaskExecutionService(
       database: widget.database,
       providers: _providerConnections,
@@ -105,6 +108,7 @@ class _AppShellState extends State<AppShell> {
             tasks: _tasks,
             agents: _agents,
             execution: _taskExecution,
+            history: _executionHistory,
           ),
           AgentsPage(
             companies: _companies,

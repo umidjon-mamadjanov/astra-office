@@ -5,6 +5,8 @@ import '../../company/domain/company.dart';
 import '../../agents/data/local_agent_repository.dart';
 import '../../agents/domain/agent.dart';
 import '../../agents/application/task_execution_service.dart';
+import '../../agents/data/execution_history_repository.dart';
+import '../../agents/presentation/execution_history_panel.dart';
 import '../../projects/data/local_project_repository.dart';
 import '../../projects/domain/project.dart';
 import '../data/local_task_repository.dart';
@@ -18,6 +20,7 @@ class TasksPage extends StatefulWidget {
     required this.tasks,
     required this.agents,
     required this.execution,
+    required this.history,
   });
 
   final LocalCompanyRepository companies;
@@ -25,6 +28,7 @@ class TasksPage extends StatefulWidget {
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
   final TaskExecutionService execution;
+  final ExecutionHistoryRepository history;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -64,6 +68,7 @@ class _TasksPageState extends State<TasksPage> {
           tasks: widget.tasks,
           agents: widget.agents,
           execution: widget.execution,
+          history: widget.history,
           onCompanyChanged: (value) {
             if (value == null) return;
             setState(() => _selectedCompanyId = value.id);
@@ -82,6 +87,7 @@ class _CompanyProjectsView extends StatefulWidget {
     required this.tasks,
     required this.agents,
     required this.execution,
+    required this.history,
     required this.onCompanyChanged,
   });
 
@@ -91,6 +97,7 @@ class _CompanyProjectsView extends StatefulWidget {
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
   final TaskExecutionService execution;
+  final ExecutionHistoryRepository history;
   final ValueChanged<Company?> onCompanyChanged;
 
   @override
@@ -100,6 +107,7 @@ class _CompanyProjectsView extends StatefulWidget {
 class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
   String? _selectedProjectId;
   String? _runningTaskId;
+  bool _showHistory = false;
 
   Future<void> _createProject() async {
     final result = await showDialog<(String, String)>(
@@ -312,8 +320,42 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Expanded(
-                  child: StreamBuilder<List<Task>>(
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => setState(() => _showHistory = false),
+                      icon: const Icon(Icons.checklist_rounded),
+                      label: const Text('Tasks'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: _showHistory
+                            ? null
+                            : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: () => setState(() => _showHistory = true),
+                      icon: const Icon(Icons.history_rounded),
+                      label: const Text('Run history'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: _showHistory
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (_showHistory)
+                  Expanded(
+                    child: ExecutionHistoryPanel(
+                      repository: widget.history,
+                      companyId: widget.company.id,
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: StreamBuilder<List<Task>>(
                     stream: widget.tasks.watchForProject(selectedProject.id),
                     builder: (context, taskSnapshot) {
                       if (taskSnapshot.hasError) {
