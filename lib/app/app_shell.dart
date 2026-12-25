@@ -6,6 +6,7 @@ import '../core/design_system/app_breakpoints.dart';
 import '../features/agents/data/local_agent_repository.dart';
 import '../features/agents/data/execution_history_repository.dart';
 import '../features/agents/application/task_execution_service.dart';
+import '../features/agents/application/multi_agent_coordinator.dart';
 import '../features/agents/presentation/agents_page.dart';
 import '../features/company/data/local_company_repository.dart';
 import '../features/office/presentation/office_page.dart';
@@ -59,6 +60,7 @@ class _AppShellState extends State<AppShell> {
   late final ProviderConnectionRepository _providerConnections;
   late final OpenAiCompatibleClient _aiClient;
   late final TaskExecutionService _taskExecution;
+  late final MultiAgentCoordinator _coordinator;
   late final ExecutionHistoryRepository _executionHistory;
 
   @override
@@ -79,6 +81,12 @@ class _AppShellState extends State<AppShell> {
       database: widget.database,
       providers: _providerConnections,
       aiClient: _aiClient,
+    );
+    _coordinator = MultiAgentCoordinator(
+      database: widget.database,
+      tasks: _tasks,
+      agents: _agents,
+      execution: _taskExecution,
     );
   }
 
@@ -108,6 +116,7 @@ class _AppShellState extends State<AppShell> {
             tasks: _tasks,
             agents: _agents,
             execution: _taskExecution,
+            coordinator: _coordinator,
             history: _executionHistory,
           ),
           AgentsPage(

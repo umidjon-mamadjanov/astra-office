@@ -6,7 +6,6 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/astra_database.dart';
 import '../../agents/data/local_agent_repository.dart';
 import '../../agents/domain/agent.dart';
-import '../../projects/data/local_project_repository.dart';
 import '../../tasks/data/local_task_repository.dart';
 import '../../tasks/domain/task.dart';
 import 'task_execution_service.dart';
@@ -39,18 +38,15 @@ class CoordinationResult {
 class MultiAgentCoordinator {
   MultiAgentCoordinator({
     required AstraDatabase database,
-    required LocalProjectRepository projects,
     required LocalTaskRepository tasks,
     required LocalAgentRepository agents,
     required TaskExecutionService execution,
   }) : _database = database,
-       _projects = projects,
        _tasks = tasks,
        _agents = agents,
        _execution = execution;
 
   final AstraDatabase _database;
-  final LocalProjectRepository _projects;
   final LocalTaskRepository _tasks;
   final LocalAgentRepository _agents;
   final TaskExecutionService _execution;
@@ -121,7 +117,7 @@ class MultiAgentCoordinator {
       }
       final claimed = await _database.customUpdate(
         '''
-        UPDATE execution_runs SET status = 'running'
+        UPDATE execution_runs SET status = 'running', finished_at = NULL
         WHERE id = ? AND status = 'waiting_approval'
         ''',
         variables: [Variable.withString(runId)],

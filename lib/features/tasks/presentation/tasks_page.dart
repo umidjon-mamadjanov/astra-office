@@ -5,6 +5,7 @@ import '../../company/domain/company.dart';
 import '../../agents/data/local_agent_repository.dart';
 import '../../agents/domain/agent.dart';
 import '../../agents/application/task_execution_service.dart';
+import '../../agents/application/multi_agent_coordinator.dart';
 import '../../agents/data/execution_history_repository.dart';
 import '../../agents/presentation/execution_history_panel.dart';
 import '../../projects/data/local_project_repository.dart';
@@ -20,6 +21,7 @@ class TasksPage extends StatefulWidget {
     required this.tasks,
     required this.agents,
     required this.execution,
+    required this.coordinator,
     required this.history,
   });
 
@@ -28,6 +30,7 @@ class TasksPage extends StatefulWidget {
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
   final TaskExecutionService execution;
+  final MultiAgentCoordinator coordinator;
   final ExecutionHistoryRepository history;
 
   @override
@@ -68,6 +71,7 @@ class _TasksPageState extends State<TasksPage> {
           tasks: widget.tasks,
           agents: widget.agents,
           execution: widget.execution,
+          coordinator: widget.coordinator,
           history: widget.history,
           onCompanyChanged: (value) {
             if (value == null) return;
@@ -87,6 +91,7 @@ class _CompanyProjectsView extends StatefulWidget {
     required this.tasks,
     required this.agents,
     required this.execution,
+    required this.coordinator,
     required this.history,
     required this.onCompanyChanged,
   });
@@ -97,6 +102,7 @@ class _CompanyProjectsView extends StatefulWidget {
   final LocalTaskRepository tasks;
   final LocalAgentRepository agents;
   final TaskExecutionService execution;
+  final MultiAgentCoordinator coordinator;
   final ExecutionHistoryRepository history;
   final ValueChanged<Company?> onCompanyChanged;
 
@@ -108,6 +114,7 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
   String? _selectedProjectId;
   String? _runningTaskId;
   bool _showHistory = false;
+  bool _coordinating = false;
 
   Future<void> _createProject() async {
     final result = await showDialog<(String, String)>(
@@ -239,6 +246,95 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
     }
   }
 
+
+  Future<void> _runTeam(Project project) async {
+    if (_coordinating || _runningTaskId != null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Run next team task?'),
+        content: const Text(
+          'The coordinator delegates one ready task to its assigned agent. '
+          'The AI result must be reviewed and marked complete before the '
+          'next task can run. Provider usage may incur charges.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Run next task'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _coordinating = true);
+    try {
+      final result = await widget.coordinator.runNext(
+        companyId: widget.company.id,
+        projectId: project.id,
+      );
+      if (!mounted) return;
+      switch (result.state) {
+        case CoordinationState.taskNeedsReview:
+          final task = result.task!;
+          final execution = result.execution!;
+          final approved = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text('Review: ${task.title}'),
+              content: SingleChildScrollView(
+                child: SelectableText(execution.content),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Keep for review'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Mark complete'),
+                ),
+              ],
+            ),
+          );
+          if (approved == true) {
+            await widget.tasks.updateStatus(id: task.id, status: 'completed');
+            if (mounted) {
+              _showMessage(
+                'Task completed. Run the next team task when ready.',
+              );
+            }
+          } else if (mounted) {
+            _showMessage('Task remains in review. The team is paused.');
+          }
+        case CoordinationState.waitingForReview:
+          _showMessage(
+            'Review "${result.task?.title ?? 'the pending task'}" before continuing.',
+          );
+        case CoordinationState.blockedByDependencies:
+          _showMessage(
+            'Waiting for dependencies of "${result.task?.title ?? 'a task'}".',
+          );
+        case CoordinationState.completed:
+          _showMessage('All assigned project tasks are complete.');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        error is StateError || error is ArgumentError
+            ? error.toString().replaceFirst('Bad state: ', '')
+            : 'Team coordination failed. Check the project tasks and agents.',
+      );
+    } finally {
+      if (mounted) setState(() => _coordinating = false);
+    }
+  }
+
   Future<void> _updateTaskStatus(Task task, String status) async {
     try {
       await widget.tasks.updateStatus(id: task.id, status: status);
@@ -336,6 +432,20 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                       onPressed: () => _createTask(selectedProject),
                       icon: const Icon(Icons.add_task),
                       label: const Text('Add task'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _coordinating || _runningTaskId != null
+                          ? null
+                          : () => _runTeam(selectedProject),
+                      icon: _coordinating
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.groups_2_outlined),
+                      label: const Text('Run team'),
                     ),
                   ],
                 ),
