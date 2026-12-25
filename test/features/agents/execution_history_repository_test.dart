@@ -87,10 +87,7 @@ void main() {
         id, company_id, goal, status, created_at
       ) VALUES ('private-run', ?, 'Private goal', 'completed', ?)
       ''',
-      variables: [
-        Variable.withString(companyA.id),
-        Variable.withInt(now),
-      ],
+      variables: [Variable.withString(companyA.id), Variable.withInt(now)],
     );
 
     expect(await history.getForCompany(companyB.id), isEmpty);

@@ -356,89 +356,93 @@ class _CompanyProjectsViewState extends State<_CompanyProjectsView> {
                 else
                   Expanded(
                     child: StreamBuilder<List<Task>>(
-                    stream: widget.tasks.watchForProject(selectedProject.id),
-                    builder: (context, taskSnapshot) {
-                      if (taskSnapshot.hasError) {
-                        return const _TaskEmptyState(
-                          message: 'Could not load tasks.',
-                        );
-                      }
-                      if (!taskSnapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-
-                      final taskList = taskSnapshot.data!;
-                      if (taskList.isEmpty) {
-                        return const _TaskEmptyState(
-                          message: 'No tasks yet. Add the first task.',
-                        );
-                      }
-
-                      return ListView.separated(
-                        itemCount: taskList.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final task = taskList[index];
-                          return Card(
-                            child: ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.task_alt_rounded),
-                              ),
-                              title: Text(task.title),
-                              subtitle: Text(
-                                '${task.priority.toUpperCase()}'
-                                '${task.description.isEmpty ? '' : ' • ${task.description}'}'
-                                '${task.assignedAgentName == null ? '' : ' • ${task.assignedAgentName}'}',
-                              ),
-                              trailing: Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 4,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Run task with assigned agent',
-                                    onPressed:
-                                        task.assignedAgentId != null &&
-                                            (task.status == 'assigned' ||
-                                                task.status == 'pending') &&
-                                            _runningTaskId == null
-                                        ? () => _executeTask(task)
-                                        : null,
-                                    icon: _runningTaskId == task.id
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(Icons.play_arrow_rounded),
-                                  ),
-                                  DropdownButton<String>(
-                                    value: task.status,
-                                    onChanged: (status) {
-                                      if (status == null) return;
-                                      _updateTaskStatus(task, status);
-                                    },
-                                    items: [
-                                      for (final status
-                                          in LocalTaskRepository.statuses)
-                                        DropdownMenuItem(
-                                          value: status,
-                                          child: Text(
-                                            status.replaceAll('_', ' '),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
+                      stream: widget.tasks.watchForProject(selectedProject.id),
+                      builder: (context, taskSnapshot) {
+                        if (taskSnapshot.hasError) {
+                          return const _TaskEmptyState(
+                            message: 'Could not load tasks.',
                           );
-                        },
-                      );
-                    },
+                        }
+                        if (!taskSnapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+
+                        final taskList = taskSnapshot.data!;
+                        if (taskList.isEmpty) {
+                          return const _TaskEmptyState(
+                            message: 'No tasks yet. Add the first task.',
+                          );
+                        }
+
+                        return ListView.separated(
+                          itemCount: taskList.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final task = taskList[index];
+                            return Card(
+                              child: ListTile(
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.task_alt_rounded),
+                                ),
+                                title: Text(task.title),
+                                subtitle: Text(
+                                  '${task.priority.toUpperCase()}'
+                                  '${task.description.isEmpty ? '' : ' • ${task.description}'}'
+                                  '${task.assignedAgentName == null ? '' : ' • ${task.assignedAgentName}'}',
+                                ),
+                                trailing: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 4,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Run task with assigned agent',
+                                      onPressed:
+                                          task.assignedAgentId != null &&
+                                              (task.status == 'assigned' ||
+                                                  task.status == 'pending') &&
+                                              _runningTaskId == null
+                                          ? () => _executeTask(task)
+                                          : null,
+                                      icon: _runningTaskId == task.id
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.play_arrow_rounded,
+                                            ),
+                                    ),
+                                    DropdownButton<String>(
+                                      value: task.status,
+                                      onChanged: (status) {
+                                        if (status == null) return;
+                                        _updateTaskStatus(task, status);
+                                      },
+                                      items: [
+                                        for (final status
+                                            in LocalTaskRepository.statuses)
+                                          DropdownMenuItem(
+                                            value: status,
+                                            child: Text(
+                                              status.replaceAll('_', ' '),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ],
           ),

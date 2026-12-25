@@ -50,8 +50,9 @@ class ExecutionHistoryRepository {
   final AstraDatabase _database;
 
   Future<List<ExecutionRunRecord>> getForCompany(String companyId) async {
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database
+        .customSelect(
+          '''
       SELECT er.id, er.goal, er.status, er.created_at, er.started_at,
              er.finished_at, t.title AS task_title, a.name AS agent_name
       FROM execution_runs er
@@ -65,8 +66,9 @@ class ExecutionHistoryRepository {
       ORDER BY er.created_at DESC
       LIMIT 50
       ''',
-      variables: [Variable.withString(companyId)],
-    ).get();
+          variables: [Variable.withString(companyId)],
+        )
+        .get();
 
     return rows.map(_mapRun).toList(growable: false);
   }
@@ -81,8 +83,9 @@ class ExecutionHistoryRepository {
   }
 
   Future<List<ExecutionRunMessage>> getMessages(String runId) async {
-    final rows = await _database.customSelect(
-      '''
+    final rows = await _database
+        .customSelect(
+          '''
       SELECT am.id, am.message_type, am.payload_json, am.created_at,
              a.name AS agent_name, t.title AS task_title
       FROM agent_messages am
@@ -91,8 +94,9 @@ class ExecutionHistoryRepository {
       WHERE am.run_id = ?
       ORDER BY am.created_at ASC
       ''',
-      variables: [Variable.withString(runId)],
-    ).get();
+          variables: [Variable.withString(runId)],
+        )
+        .get();
 
     return rows.map(_mapMessage).toList(growable: false);
   }

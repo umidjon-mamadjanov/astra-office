@@ -26,7 +26,9 @@ class ExecutionHistoryPanel extends StatelessWidget {
         final runs = snapshot.data!;
         if (runs.isEmpty) {
           return const Center(
-            child: Text('No execution runs yet. Run an assigned task to begin.'),
+            child: Text(
+              'No execution runs yet. Run an assigned task to begin.',
+            ),
           );
         }
         return ListView.separated(
@@ -58,10 +60,8 @@ class ExecutionHistoryPanel extends StatelessWidget {
   ) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => _ExecutionRunDetailsDialog(
-        repository: repository,
-        run: run,
-      ),
+      builder: (context) =>
+          _ExecutionRunDetailsDialog(repository: repository, run: run),
     );
   }
 
@@ -115,7 +115,10 @@ class _ExecutionRunDetailsDialog extends StatelessWidget {
               if (run.finishedAt != null)
                 Text('Finished: ${run.finishedAt!.toLocal()}'),
               const Divider(height: 24),
-              Text('Run messages', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'Run messages',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               FutureBuilder<List<ExecutionRunMessage>>(
                 future: repository.getMessages(run.id),
@@ -184,7 +187,9 @@ class _RunMessageCard extends StatelessWidget {
               Text('Model: $model'),
             ],
             if (promptTokens != null || completionTokens != null)
-              Text('Tokens: ${promptTokens ?? 0} prompt • ${completionTokens ?? 0} completion'),
+              Text(
+                'Tokens: ${promptTokens ?? 0} prompt • ${completionTokens ?? 0} completion',
+              ),
           ],
         ),
       ),
