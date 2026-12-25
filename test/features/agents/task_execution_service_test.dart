@@ -123,7 +123,7 @@ void main() {
     expect(result.content, 'Project summary ready.');
     expect(
       (await tasks.getForProject(fixture.task.projectId)).single.status,
-      'completed',
+      'needs_review',
     );
     final runs = await database
         .customSelect('SELECT * FROM execution_runs')
@@ -145,6 +145,37 @@ void main() {
       await database.customSelect('SELECT * FROM execution_runs').get(),
       hasLength(1),
     );
+    client.close();
+  });
+
+
+  test('records provider failures and marks the task failed', () async {
+    final fixture = await createAssignedTask();
+    final client = OpenAiCompatibleClient(
+      secretStore: secrets,
+      httpClient: MockClient(
+        (_) async => http.Response('{}', 429),
+      ),
+    );
+    final service = TaskExecutionService(
+      database: database,
+      providers: providers,
+      aiClient: client,
+    );
+
+    await expectLater(
+      service.execute(task: fixture.task, agent: fixture.agent),
+      throwsA(isA<ProviderRequestException>()),
+    );
+
+    final taskRows = await tasks.getForProject(fixture.task.projectId);
+    expect(taskRows.single.status, 'failed');
+    final runs = await database.customSelect('SELECT * FROM execution_runs').get();
+    expect(runs.single.read<String>('status'), 'failed');
+    final messages = await database.customSelect('SELECT * FROM agent_messages').get();
+    expect(messages.single.read<String>('message_type'), 'task_error');
+    final payload = jsonDecode(messages.single.read<String>('payload_json'));
+    expect(payload['error'], 'Provider rate limit or quota reached.');
     client.close();
   });
 

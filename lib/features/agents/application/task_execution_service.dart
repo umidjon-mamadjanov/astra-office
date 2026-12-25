@@ -159,7 +159,7 @@ class TaskExecutionService {
           ],
         );
         await _database.customUpdate(
-          "UPDATE tasks SET status = 'completed', updated_at = ? WHERE id = ?",
+          "UPDATE tasks SET status = 'needs_review', updated_at = ? WHERE id = ?",
           variables: [
             Variable.withInt(finishedAt.microsecondsSinceEpoch),
             Variable.withString(task.id),
