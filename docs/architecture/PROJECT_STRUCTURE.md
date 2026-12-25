@@ -69,7 +69,9 @@ Do not create empty layers or placeholder abstractions in advance. Introduce a l
 - Provider URL validation requires HTTPS and rejects embedded credentials, query strings, and fragments. Normal TLS certificate validation is retained.
 - API secrets must never be written to SQLite, logs, ordinary exports, or source control. Client-side secure storage reduces exposure at rest but cannot protect a compromised device from all extraction.
 - The current persistence implementation uses explicit SQL statements inside the database/data boundary. UI code must not issue SQL or depend on table names.
-- Agents can be assigned a provider model profile. The first application-layer execution service runs one explicitly assigned task through that agent's configured model and persists the run, result/error message, and terminal task state. It does not yet provide planning, delegation, retries, cancellation, or concurrent execution.
+- Agents can be assigned a provider model profile. The task execution service runs one explicitly assigned task through that agent's configured model and persists the run, result/error message, and task state. Successful output enters `needs_review`; a person must explicitly mark it completed before the coordinator advances.
+- The project coordinator selects one ready assigned task per invocation, prioritizes urgent/high/normal/low work, records handoff and result events, and pauses for human review after each AI result. It is intentionally sequential: no automatic multi-agent parallelism, retries, cancellation, or arbitrary tool execution.
+- Task dependencies are stored as directed prerequisite edges. The repository rejects cross-project edges, self-dependencies, and cycles; the coordinator will not delegate a task until every prerequisite is completed. The initial coordinator caps each project workflow at five assigned tasks.
 
 ## Dependency direction
 
@@ -92,6 +94,6 @@ These are initial design thresholds, not device classifications. Layouts respond
 
 - Model discovery, streaming completions, structured tool calls, and provider-specific adapters.
 - Default/override routing policies, provider/model management beyond the initial connection profile, and usage budgets.
-- Agent teams, task-graph scheduling, bounded multi-agent execution, approval workflows, cancellation, and persisted run recovery.
+- Automatic task planning, dynamic delegation, parallel agent execution, cancellation, persisted run recovery, and richer approval workflows.
 - Pixel-art office rendering and accessible activity/timeline views.
 - Native platform integration validation on physical devices and all supported desktop operating systems.
