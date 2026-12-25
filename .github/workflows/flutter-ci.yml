@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Inspect formatted A2A sources
+        run: dart format --output=show lib/features/agents/application/agent_communication_service.dart test/features/agents/agent_communication_service_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
