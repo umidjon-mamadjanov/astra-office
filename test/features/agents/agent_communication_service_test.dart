@@ -119,36 +119,36 @@ void main() {
   test(
     'rejects self-messages, empty payloads and oversized payloads',
     () async {
-    await expectLater(
-      communication.send(
-        runId: runId,
-        senderAgentId: senderId,
-        recipientAgentId: senderId,
-        type: AgentMessageType.question,
-        payload: {'question': 'Hello'},
-      ),
-      throwsArgumentError,
-    );
-    await expectLater(
-      communication.send(
-        runId: runId,
-        senderAgentId: senderId,
-        recipientAgentId: recipientId,
-        type: AgentMessageType.question,
-        payload: {},
-      ),
-      throwsArgumentError,
-    );
-    await expectLater(
-      communication.send(
-        runId: runId,
-        senderAgentId: senderId,
-        recipientAgentId: recipientId,
-        type: AgentMessageType.contextUpdate,
-        payload: {'context': List<String>.filled(17000, 'x').join()},
-      ),
-      throwsArgumentError,
-    );
+      await expectLater(
+        communication.send(
+          runId: runId,
+          senderAgentId: senderId,
+          recipientAgentId: senderId,
+          type: AgentMessageType.question,
+          payload: {'question': 'Hello'},
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        communication.send(
+          runId: runId,
+          senderAgentId: senderId,
+          recipientAgentId: recipientId,
+          type: AgentMessageType.question,
+          payload: {},
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        communication.send(
+          runId: runId,
+          senderAgentId: senderId,
+          recipientAgentId: recipientId,
+          type: AgentMessageType.contextUpdate,
+          payload: {'context': List<String>.filled(17000, 'x').join()},
+        ),
+        throwsArgumentError,
+      );
     },
   );
 
